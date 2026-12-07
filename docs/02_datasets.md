@@ -150,3 +150,38 @@ These operations are performed during the subsequent standardization phase and d
 separate audit reports.
 
 Cross-dataset comparisons must account for source-specific biases and overlapping URLs or domains.
+
+## Cloudflare Challenge Detection
+
+During the acquisition of public datasets from Mendeley Data, automated HTTP clients received HTTP
+403 responses.
+
+The response headers confirmed that Cloudflare was returning a browser verification challenge:
+
+```http
+HTTP/2 403
+cf-mitigated: challenge
+server: cloudflare
+content-type: text/html; charset=UTF-8
+```
+
+Dataset metadata remained accessible through the public API, while direct file downloads were
+restricted.
+
+The ML-PUD acquisition pipeline supports the following acquisition methods:
+
+- Official repository downloads.
+- Alternative mirrors validated using official SHA-256 checksums.
+- Manual downloads followed by local import.
+- Detection of Cloudflare challenge responses.
+
+All acquisition methods preserve the original dataset integrity requirements.
+
+Manual acquisition does not modify the original dataset content and therefore remains compatible
+with experimental reproducibility.
+
+### Reference
+
+Cloudflare, Detect a Challenge Page response.
+
+https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/

@@ -92,13 +92,16 @@
       "version": "4",
       "license": "CC-BY-4.0",
       "doi": "10.17632/fmbs4kp9wz.4",
+      "paper": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13583946/",
       "repository": "mendeley",
       "dataset_id": "fmbs4kp9wz",
       "source_url": "https://data.mendeley.com/datasets/fmbs4kp9wz/4",
-      "filename": null,
+      "filename": "Mapping_File.xlsx",
+      "expected_size": 635936,
+      "expected_sha256": "e6dda6a21d925f8aba36090f295b08e9808a5dfe8dd3276bf8cd82022855f14a",
       "expected_rows": 15358,
-      "url_column": null,
-      "label_column": null,
+      "url_column": "URL",
+      "label_column": "Label",
       "label_mapping": {
         "0": 0,
         "1": 1
@@ -107,6 +110,7 @@
         "0": 8154,
         "1": 7204
       },
+      "allow_unlabelled": 0,
       "mirrors": []
     },
     "phreshphish": {
