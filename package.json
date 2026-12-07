@@ -1,0 +1,14 @@
+{
+  "name": "ml-pud-phishing-url-detection",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Machine Learning for Phishing URL Detection",
+  "scripts": {
+    "format": "prettier --write . --ignore-unknown",
+    "format:check": "prettier --check . --ignore-unknown",
+    "lint": "pre-commit run --all-files"
+  },
+  "devDependencies": {
+    "prettier": "3.5.3"
+  }
+}
