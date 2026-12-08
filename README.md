@@ -103,3 +103,37 @@ python -m pytest tests/ -v
 All URL processing is performed locally without accessing potentially malicious websites.
 
 See [Data Standardization](docs/03_standardization.md) for additional methodological details.
+
+## Universal URL Feature Engineering
+
+ML-PUD implements a dataset-independent feature extraction pipeline containing 38 numerical URL
+features.
+
+The URL-v1 feature schema includes length, structural, statistical, lexical and character frequency
+indicators.
+
+The same feature extractor is designed to be reused during training, evaluation and production
+inference.
+
+### Generate feature matrices
+
+```bash
+python scripts/extract_features.py --dataset all
+```
+
+### Inspect feature quality
+
+```bash
+python scripts/inspect_features.py --dataset all
+```
+
+### Run automated tests
+
+```bash
+python -m pytest tests/ -v
+```
+
+Feature matrices are stored under `data/processed/url_v1/`, while statistical reports and integrity
+manifests are stored under `results/features/url_v1/`.
+
+See [Universal Feature Engineering](docs/04_feature_engineering.md) for additional information.

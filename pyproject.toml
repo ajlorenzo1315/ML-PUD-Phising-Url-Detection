@@ -69,6 +69,7 @@ select = [
 ]
 
 ignore = [
+    "UP038",
     "PT011",
     "E501",   # Long lines
     "F841",    # Unused local variables
@@ -102,3 +103,16 @@ docstring-code-line-length = "dynamic"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra -v"
+
+[tool.ruff.lint.pep8-naming]
+extend-ignore-names = [
+    "X",
+    "X_train",
+    "X_test",
+    "X_val",
+    "X_valid",
+    "X_scaled",
+    "X_train_scaled",
+    "X_test_scaled",
+    "X_val_scaled",
+]

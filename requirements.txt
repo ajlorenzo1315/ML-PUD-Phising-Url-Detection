@@ -9,3 +9,7 @@ pyarrow>=18.0
 tldextract>=5.1,<6.0
 idna>=3.7,<4.0
 pytest
+matplotlib
+seaborn
+scikit-learn
+jupyterlab

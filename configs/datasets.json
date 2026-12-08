@@ -100,8 +100,8 @@
       "expected_size": 635936,
       "expected_sha256": "e6dda6a21d925f8aba36090f295b08e9808a5dfe8dd3276bf8cd82022855f14a",
       "expected_rows": 15358,
-      "url_column": "URL",
-      "label_column": "Label",
+      "url_column": "url",
+      "label_column": "label",
       "label_mapping": {
         "0": 0,
         "1": 1
@@ -111,7 +111,10 @@
         "1": 7204
       },
       "allow_unlabelled": 0,
-      "mirrors": []
+      "mirrors": [],
+      "sheet_name": "Sheet1",
+      "header": 0,
+      "id_column": "serial_number"
     },
     "phreshphish": {
       "name": "PhreshPhish",
