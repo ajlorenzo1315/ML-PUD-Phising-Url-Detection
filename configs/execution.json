@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "resume": true,
+  "retry_failed": true,
+  "maximum_attempts": 3,
+  "storage": {
+    "save_models": false,
+    "save_predictions": false,
+    "save_metrics": true,
+    "minimum_free_disk_gb": 10
+  },
+  "resources": {
+    "monitor": true,
+    "sampling_interval_seconds": 0.5,
+    "n_jobs": 4
+  },
+  "execution": {
+    "priority": "smallest_dataset_first",
+    "continue_on_error": true
+  }
+}

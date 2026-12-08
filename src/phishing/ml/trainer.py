@@ -30,6 +30,9 @@ def train_experiment(
     seed=42,
     n_jobs=4,
     allow_subsampling=False,
+    fingerprint=None,
+    save_model=True,
+    save_predictions=True,
 ):
     partitions = load_experiment(experiment_id)
 
@@ -76,7 +79,7 @@ def train_experiment(
         ).encode()
     ).hexdigest()[:12]
 
-    run_id = f"{experiment_id}_{model_id}_seed{seed}_{digest}"
+    run_id = f"{experiment_id}_{model_id}_seed{seed}_{fingerprint or digest}"
 
     output_dir = RESULT_DIR / run_id
 
@@ -158,11 +161,22 @@ def train_experiment(
     # Save the fitted preprocessing and classifier.
     model_path = model_dir / "pipeline.joblib"
 
-    joblib.dump(
-        model,
-        model_path,
-        compress=3,
-    )
+    temporary_model = model_dir / "pipeline.joblib.part"
+
+    try:
+        joblib.dump(
+            model,
+            temporary_model,
+            compress=3,
+        )
+
+        model_size_bytes = temporary_model.stat().st_size
+
+        if save_model:
+            temporary_model.replace(model_path)
+
+    finally:
+        temporary_model.unlink(missing_ok=True)
 
     predictions = test["metadata"].copy()
 
@@ -174,10 +188,19 @@ def train_experiment(
 
     predictions["threshold_prediction"] = custom_predictions
 
-    predictions.to_parquet(
-        output_dir / "predictions.parquet",
-        index=False,
-    )
+    if save_predictions:
+        temporary_predictions = output_dir / "predictions.parquet.part"
+
+        try:
+            predictions.to_parquet(
+                temporary_predictions,
+                index=False,
+            )
+
+            temporary_predictions.replace(output_dir / "predictions.parquet")
+
+        finally:
+            temporary_predictions.unlink(missing_ok=True)
 
     # JSON does not support infinite thresholds.
     if not np.isfinite(threshold):
@@ -207,16 +230,25 @@ def train_experiment(
         "threshold_test_metrics": threshold_metrics,
     }
 
-    (output_dir / "metrics.json").write_text(
-        json.dumps(
-            report,
-            indent=4,
-            allow_nan=False,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    metrics_path = output_dir / "metrics.json"
 
+    temporary_metrics = output_dir / "metrics.json.part"
+
+    try:
+        temporary_metrics.write_text(
+            json.dumps(
+                report,
+                indent=4,
+                allow_nan=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+        temporary_metrics.replace(metrics_path)
+
+    finally:
+        temporary_metrics.unlink(missing_ok=True)
     print(f"\n[MODEL] {model_config['name']}")
     print(f"[TRAIN] {len(X_train)}")
     print(f"[TIME] {training_seconds:.3f}s")

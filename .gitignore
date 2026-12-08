@@ -82,3 +82,19 @@ results/ml/**/predictions.parquet
 
 # CatBoost training artifacts
 catboost_info/
+
+# Experiment execution registry
+results/registry/
+
+# Execution logs
+results/logs/
+
+# Temporary artifacts
+*.part
+
+# Serialized ML models
+models/*
+!models/.gitkeep
+
+# Individual predictions
+results/ml/**/predictions.parquet

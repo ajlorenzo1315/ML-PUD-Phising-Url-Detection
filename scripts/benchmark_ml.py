@@ -1,35 +1,48 @@
 import argparse
+from collections import Counter
+import fcntl
 import json
 from pathlib import Path
+import time
 
-from phishing.ml.trainer import train_experiment
+from phishing.ml.execution import (
+    execute_experiment,
+    prepare_experiment,
+)
+from phishing.ml.experiment_registry import ExperimentRegistry
 
 ROOT = Path(__file__).resolve().parents[1]
 
 CONFIG_PATH = ROOT / "configs/models.json"
+
+EXECUTION_CONFIG = ROOT / "configs/execution.json"
 
 SPLIT_DIR = ROOT / "data/processed/splits"
 
 REPORT_DIR = ROOT / "results/splits"
 
 
-def main():
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def parse_args():
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
         "--dataset",
-        default="hannousse",
+        default="all",
     )
 
     parser.add_argument(
         "--strategies",
         nargs="+",
-        default=["S01", "S02", "S06"],
+        default=[f"S{i:02d}" for i in range(1, 19)],
     )
 
     parser.add_argument(
         "--profile",
-        default="baseline",
+        default="all",
     )
 
     parser.add_argument(
@@ -38,14 +51,14 @@ def main():
     )
 
     parser.add_argument(
-        "--jobs",
-        type=int,
-        default=4,
-    )
-
-    parser.add_argument(
         "--cleaning",
-        default="deduplicated",
+        choices=[
+            "all",
+            "raw",
+            "conflict_free",
+            "deduplicated",
+        ],
+        default="all",
     )
 
     parser.add_argument(
@@ -55,7 +68,28 @@ def main():
     )
 
     parser.add_argument(
+        "--jobs",
+        type=int,
+        default=None,
+    )
+
+    parser.add_argument(
         "--allow-subsampling",
+        action="store_true",
+    )
+
+    parser.add_argument(
+        "--force",
+        action="store_true",
+    )
+
+    parser.add_argument(
+        "--no-resume",
+        action="store_true",
+    )
+
+    parser.add_argument(
+        "--no-retry",
         action="store_true",
     )
 
@@ -64,20 +98,38 @@ def main():
         action="store_true",
     )
 
-    args = parser.parse_args()
+    parser.add_argument(
+        "--storage",
+        choices=[
+            "metrics_only",
+            "research",
+            "full",
+        ],
+        default=None,
+    )
 
-    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    parser.add_argument(
+        "--priority",
+        choices=[
+            "smallest",
+            "largest",
+            "alphabetical",
+        ],
+        default="smallest",
+    )
 
-    model_ids = args.models or config["profiles"][args.profile]
+    return parser.parse_args()
 
+
+def find_experiments(args):
     experiments = []
 
     for path in sorted(SPLIT_DIR.glob("*/manifest.parquet")):
         experiment_id = path.parent.name
 
-        summary_path = REPORT_DIR / experiment_id / "summary.json"
+        report_path = REPORT_DIR / experiment_id / "summary.json"
 
-        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        summary = read_json(report_path)
 
         settings = summary["settings"]
 
@@ -87,47 +139,218 @@ def main():
         if args.dataset != "all" and settings["dataset"] != args.dataset:
             continue
 
-        if settings["cleaning"] != args.cleaning:
+        if args.cleaning != "all" and settings["cleaning"] != args.cleaning:
             continue
 
-        experiments.append(experiment_id)
+        experiments.append(
+            {
+                "experiment_id": experiment_id,
+                "samples": summary["total_samples"],
+                "strategy": summary["strategy"],
+                "cleaning": settings["cleaning"],
+                "dataset": settings["dataset"],
+            }
+        )
+
+    if args.priority == "smallest":
+        experiments.sort(
+            key=lambda item: (
+                item["samples"],
+                item["experiment_id"],
+            )
+        )
+
+    elif args.priority == "largest":
+        experiments.sort(
+            key=lambda item: (
+                -item["samples"],
+                item["experiment_id"],
+            )
+        )
+
+    else:
+        experiments.sort(key=lambda item: item["experiment_id"])
+
+    return experiments
+
+
+def storage_policy(name, config):
+    policies = {
+        "metrics_only": {
+            "save_models": False,
+            "save_predictions": False,
+        },
+        "research": {
+            "save_models": False,
+            "save_predictions": True,
+        },
+        "full": {
+            "save_models": True,
+            "save_predictions": True,
+        },
+    }
+
+    if name:
+        return policies[name]
+
+    return {
+        "save_models": config["storage"]["save_models"],
+        "save_predictions": config["storage"]["save_predictions"],
+    }
+
+
+def run_benchmark(args):
+    config = read_json(CONFIG_PATH)
+
+    execution = read_json(EXECUTION_CONFIG)
+
+    jobs = args.jobs or execution["resources"]["n_jobs"]
+
+    models = args.models or config["profiles"][args.profile]
+
+    for model_id in models:
+        if model_id not in config["models"]:
+            raise ValueError(f"Unknown model: {model_id}")
+
+    storage = storage_policy(
+        args.storage,
+        execution,
+    )
+
+    experiments = find_experiments(args)
 
     if not experiments:
         raise SystemExit("No matching experiments found")
 
+    total_runs = len(experiments) * len(models)
+
     print(f"[EXPERIMENTS] {len(experiments)}")
-    print(f"[MODELS] {len(model_ids)}")
-    print(f"[RUNS] {len(experiments) * len(model_ids)}")
+    print(f"[MODELS] {len(models)}")
+    print(f"[RUNS] {total_runs}")
+    print(f"[STORAGE] {storage}")
+    print(f"[CLEANING] {args.cleaning}")
+
+    if args.dry_run:
+        for experiment in experiments:
+            print(
+                "[PLAN]",
+                experiment["experiment_id"],
+                models,
+            )
+
+        return
+
+    registry = ExperimentRegistry()
+
+    recovered = registry.recover_interrupted()
+
+    print(f"[RECOVERED] {recovered} interrupted runs")
+
+    queue = []
+
+    print("[REGISTER] Preparing experiment queue")
+
+    for experiment in experiments:
+        experiment_id = experiment["experiment_id"]
+
+        for model_id in models:
+            model_config = config["models"][model_id]
+
+            fingerprint = prepare_experiment(
+                registry=registry,
+                experiment_id=experiment_id,
+                model_id=model_id,
+                model_config=model_config,
+                seed=args.seed,
+                n_jobs=jobs,
+                allow_subsampling=args.allow_subsampling,
+                storage=storage,
+            )
+
+            queue.append(
+                (
+                    experiment_id,
+                    model_id,
+                    fingerprint,
+                )
+            )
+
+    counters = Counter()
 
     failures = []
 
-    for experiment_id in experiments:
-        for model_id in model_ids:
-            print(f"\n[RUN] {experiment_id} / {model_id}")
+    started = time.perf_counter()
 
-            if args.dry_run:
-                continue
+    for index, item in enumerate(
+        queue,
+        start=1,
+    ):
+        experiment_id, model_id, fingerprint = item
 
-            try:
-                train_experiment(
-                    experiment_id=experiment_id,
-                    model_id=model_id,
-                    model_config=config["models"][model_id],
-                    seed=args.seed,
-                    n_jobs=args.jobs,
-                    allow_subsampling=args.allow_subsampling,
-                )
+        print(f"\n[PROGRESS] {index}/{total_runs}")
 
-            except Exception as error:
-                print(f"[ERROR] {error}")
+        print(f"[EXPERIMENT] {experiment_id}")
 
-                failures.append(
-                    {
-                        "experiment": experiment_id,
-                        "model": model_id,
-                        "error": str(error),
-                    }
-                )
+        print(f"[MODEL] {model_id}")
+
+        try:
+            result = execute_experiment(
+                registry=registry,
+                experiment_id=experiment_id,
+                model_id=model_id,
+                model_config=config["models"][model_id],
+                seed=args.seed,
+                n_jobs=jobs,
+                allow_subsampling=args.allow_subsampling,
+                storage=storage,
+                resume=(execution["resume"] and not args.no_resume),
+                force=args.force,
+                retry_failed=(execution["retry_failed"] and not args.no_retry),
+                maximum_attempts=execution["maximum_attempts"],
+                monitor_interval=execution["resources"]["sampling_interval_seconds"],
+                minimum_disk_gb=execution["storage"]["minimum_free_disk_gb"],
+                fingerprint=fingerprint,
+            )
+
+            counters[result["status"]] += 1
+
+        except KeyboardInterrupt:
+            print("\n[INTERRUPTED] Progress saved")
+
+            raise SystemExit(130) from None
+
+        except Exception as error:
+            counters["failed"] += 1
+
+            failures.append(
+                {
+                    "experiment": experiment_id,
+                    "model": model_id,
+                    "error": str(error),
+                }
+            )
+
+            print(f"[ERROR] {error}")
+
+            if not execution["execution"]["continue_on_error"]:
+                raise
+
+        elapsed = time.perf_counter() - started
+
+        print(
+            "[STATUS]",
+            dict(counters),
+            f"Elapsed: {elapsed / 60:.2f} min",
+        )
+
+    print("\n=== BENCHMARK SUMMARY ===")
+
+    print(
+        json.dumps(
+            dict(counters),
+            indent=4,
+        )
+    )
 
     if failures:
         print(
@@ -137,7 +360,31 @@ def main():
             )
         )
 
+    if failures or counters["deferred"]:
         raise SystemExit(1)
+
+
+def main():
+    args = parse_args()
+
+    lock_dir = ROOT / "results/registry"
+
+    lock_dir.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    with (lock_dir / "benchmark.lock").open("a") as lock:
+        try:
+            fcntl.flock(
+                lock.fileno(),
+                fcntl.LOCK_EX | fcntl.LOCK_NB,
+            )
+
+        except BlockingIOError:
+            raise SystemExit("Another benchmark is running") from None
+
+        run_benchmark(args)
 
 
 if __name__ == "__main__":

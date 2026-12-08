@@ -42,6 +42,15 @@ def main():
             "throughput": report["samples_per_second"],
             "model_size_mb": (report["model_size_bytes"] / 1024**2),
             **report["test_metrics"],
+            "fingerprint": report.get("fingerprint"),
+            "peak_ram_mb": report.get("resources", {}).get("peak_rss_mb"),
+            "average_ram_mb": report.get("resources", {}).get("average_rss_mb"),
+            "average_system_cpu_percent": report.get("resources", {}).get(
+                "average_system_cpu_percent"
+            ),
+            "total_execution_seconds": report.get("total_execution_seconds"),
+            "model_saved": report.get("model_saved", True),
+            "predictions_saved": report.get("predictions_saved", True),
         }
 
         for key, value in report["threshold_test_metrics"].items():
