@@ -13,3 +13,4 @@ matplotlib
 seaborn
 scikit-learn
 jupyterlab
+scipy

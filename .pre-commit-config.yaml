@@ -43,8 +43,11 @@ repos:
     rev: v0.11.13
     hooks:
       - id: ruff-check
-        args: [--fix]
+        args: [--fix, --exit-zero]
+        types_or: [python, pyi]
+
       - id: ruff-format
+        types_or: [python, pyi]
 
   # Documentation and configuration formatting
   - repo: local

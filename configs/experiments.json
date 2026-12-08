@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "feature_schema_version": "url_v1",
+  "datasets": ["hannousse", "phiusiil", "legitphish", "compphish", "phreshphish"],
+  "random_seeds": [42, 123, 2026],
+  "holdout_ratios": [
+    [0.5, 0.25, 0.25],
+    [0.6, 0.2, 0.2],
+    [0.7, 0.15, 0.15],
+    [0.8, 0.1, 0.1],
+    [0.9, 0.05, 0.05]
+  ],
+  "default_holdout": [0.7, 0.15, 0.15],
+  "cross_validation_folds": [3, 5, 10],
+  "default_folds": 5,
+  "candidate_splits": 20,
+  "cleaning_policies": ["raw", "conflict_free", "deduplicated"],
+  "default_cleaning": "deduplicated",
+  "strategies": {
+    "S01": "random",
+    "S02": "stratified",
+    "S03": "url_grouped",
+    "S04": "hostname_grouped",
+    "S05": "domain_grouped",
+    "S06": "stratified_grouped",
+    "S07": "kfold",
+    "S08": "stratified_kfold",
+    "S09": "group_kfold",
+    "S10": "stratified_group_kfold",
+    "S11": "repeated_stratified",
+    "S12": "repeated_group",
+    "S13": "temporal",
+    "S14": "rolling_temporal",
+    "S15": "temporal_domain",
+    "S16": "official",
+    "S17": "cross_dataset",
+    "S18": "leave_one_dataset_out"
+  },
+  "temporal": {
+    "date_column": "collected_at",
+    "minimum_date_coverage": 0.9,
+    "gap_days": 7,
+    "rolling_folds": 5
+  },
+  "official_benchmark": {
+    "dataset": "phreshphish",
+    "preserve_test": true,
+    "validation_ratio": 0.15
+  },
+  "learning_curve": {
+    "training_fractions": [0.1, 0.25, 0.5, 0.75, 1.0]
+  }
+}
