@@ -1,4 +1,6 @@
 from functools import partial
+from packaging.version import Version
+import sklearn
 
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
@@ -86,6 +88,10 @@ def describe_fitted_selector(
         "representation_type": representation,
     }
 
+    if isinstance(final_selector, SafeAnovaSelector):
+        result["constant_features_removed"] = final_selector.constant_features_
+        result["effective_k"] = final_selector.effective_k_
+
     if hasattr(
         final_selector,
         "explained_variance_ratio_",
@@ -98,6 +104,65 @@ def describe_fitted_selector(
             result["total_explained_variance"] = float(explained.sum())
 
     return result
+
+
+class SafeAnovaSelector(TransformerMixin, BaseEstimator):
+    """Fit-time filtering of constant inputs before ANOVA, with original-column support.
+
+    This is fitted separately in every training fold. Validation/test sets never
+    influence the variance filter or the chosen features.
+    """
+
+    def __init__(self, k=10):
+        self.k = k
+
+    def fit(self, X, y):
+        array = np.asarray(X, dtype=np.float64)
+        if array.ndim != 2 or array.shape[1] == 0:
+            raise ValueError("ANOVA expects a nonempty two-dimensional feature matrix")
+        if not np.isfinite(array).all():
+            raise ValueError("ANOVA requires finite numeric features")
+        self.n_features_in_ = array.shape[1]
+        self.feature_names_in_ = (
+            np.asarray(X.columns, dtype=object)
+            if hasattr(X, "columns") else np.asarray([f"x{i}" for i in range(array.shape[1])])
+        )
+        self.variance_filter_ = VarianceThreshold(threshold=0.0)
+        reduced = self.variance_filter_.fit_transform(array)
+        self.constant_features_ = self.feature_names_in_[~self.variance_filter_.get_support()].tolist()
+        self.effective_k_ = min(int(self.k), reduced.shape[1])
+        if self.effective_k_ < 1:
+            raise ValueError("ANOVA needs at least one nonconstant feature")
+        self.anova_ = SelectKBest(score_func=f_classif, k=self.effective_k_)
+        self.anova_.fit(reduced, y)
+        self.support_ = np.zeros(self.n_features_in_, dtype=bool)
+        self.support_[np.flatnonzero(self.variance_filter_.get_support())[self.anova_.get_support()]] = True
+        self.scores_ = np.full(self.n_features_in_, np.nan)
+        self.scores_[self.variance_filter_.get_support()] = self.anova_.scores_
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "support_")
+        if hasattr(X, "iloc"):
+            return X.iloc[:, self.support_]
+        return np.asarray(X)[:, self.support_]
+
+    def get_support(self, indices=False):
+        check_is_fitted(self, "support_")
+        return np.flatnonzero(self.support_) if indices else self.support_.copy()
+
+    def get_feature_names_out(self, input_features=None):
+        check_is_fitted(self, "support_")
+        names = self.feature_names_in_ if input_features is None else np.asarray(input_features)
+        return names[self.support_]
+
+
+def l1_logistic_regression(seed=42):
+    """Keep the intended L1 feature selection on both sklearn 1.7 and >=1.8."""
+    options = dict(solver="liblinear", C=0.1, max_iter=2000, random_state=seed)
+    if Version(sklearn.__version__) >= Version("1.8"):
+        return LogisticRegression(l1_ratio=1.0, **options)
+    return LogisticRegression(penalty="l1", **options)
 
 
 class FixedFeatureSelector(
@@ -260,10 +325,7 @@ def build_selector(
         )
 
     if method == "anova":
-        return SelectKBest(
-            score_func=f_classif,
-            k=k,
-        )
+        return SafeAnovaSelector(k=k)
 
     if method == "mutual_information":
         return SelectKBest(
@@ -347,13 +409,7 @@ def build_selector(
                 (
                     "selection",
                     SelectFromModel(
-                        estimator=LogisticRegression(
-                            penalty="l1",
-                            solver="liblinear",
-                            C=0.1,
-                            max_iter=2000,
-                            random_state=seed,
-                        ),
+                        estimator=l1_logistic_regression(seed),
                         threshold=-np.inf,
                         max_features=k,
                     ),

@@ -191,3 +191,7 @@ def suggest_parameters(
             )
 
     return parameters
+
+SEARCH_SPACES.update({'M16':{'n_estimators':[50,100,200],'max_depth':[2,3,5],'learning_rate':[.03,.1]},'M17':{'n_estimators':[20,50,100],'max_samples':[.5,.8,1.]},'M18':{'alpha':[.01,.1,1.,10.]},'M19':{'alpha':[.0001,.001,.01],'learning_rate_init':[.0005,.001,.005]}})
+RESOURCE_PARAMETERS.update({'M16':'n_estimators','M17':'n_estimators'})
+CONTINUOUS_SPACES['M19']={'alpha':(.00001,.1,True),'learning_rate_init':(.0001,.01,True)}

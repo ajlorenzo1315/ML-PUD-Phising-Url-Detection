@@ -1,0 +1,17 @@
+{
+  "strategy_models": ["M01", "N04"],
+  "model_order": ["M01", "M13", "M05", "M08", "M10", "M14", "M15", "N04", "N01", "N00", "M00", "M02", "M03", "M04", "M06", "M11", "M12", "M16", "M17", "M18", "M19", "N02", "N03", "N05", "N06", "D00", "D01", "D02", "D03", "D04", "Q00", "M07", "M09"],
+  "compact_axes": {
+    "selection": ["F00", "F13", "F14", "F15", "F16", "F17", "F21", "F23", "F24"],
+    "representations": ["R01", "R07", "R10", "R11", "R13", "R17", "R19"],
+    "methods": ["H00", "H03", "H07", "H05"],
+    "balance": ["B00", "B01", "B03", "B05", "B18", "B19"],
+    "learning": ["L00", "L05", "L06", "L10"],
+    "sampling": ["P00", "P01", "P02", "P03", "P04"]
+  },
+  "advanced_models": ["T14", "E00"],
+  "llm_models": ["G11", "O07Z", "O07F", "O07R"],
+  "default_reference": "S06",
+  "pilot_rows_per_source": 6000,
+  "advanced_rows_per_source": 1000
+}

@@ -1,274 +1,113 @@
-# ML-PUD Phishing URL Detection
+# ML-PUD — Phishing URL Detection
 
-## Overview
+**Version 0.3.0 — canonical experimental catalog**
 
-ML-PUD is a research-oriented project focused on phishing URL detection using Machine Learning, Deep
-Learning, Large Language Models and Retrieval-Augmented Generation.
+Offline research and demonstration framework for evaluating phishing URL detection. It reuses the supplied project, fixes conflicting model/split catalogs, and provides one campaign runner for classical ML, feature selection, NLP, deep learning, pretrained Transformers, causal LLMs and retrieval-augmented classification.
 
-The main objective is to develop a reproducible experimental framework for comparing different
-phishing detection techniques across multiple public datasets.
+## Quick start (Linux/WSL)
 
-## Research objectives
+Use Python 3.10+ (3.11/3.12 recommended). Create a virtual environment if necessary. Install the CUDA-enabled PyTorch build suitable for your driver using the official PyTorch installation instructions before installing the remaining dependencies if GPU support is required.
 
-- Analyse lexical and structural characteristics of phishing URLs.
-- Standardize heterogeneous public datasets.
-- Develop a common URL feature extraction pipeline.
-- Compare classical Machine Learning and Deep Learning models.
-- Evaluate LLM-based classification and retrieval-augmented approaches.
-- Assess cross-dataset generalization and temporal robustness.
-- Analyse detection performance, computational cost and false positive rates.
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[gpu,dev,explain]'
+python -c 'import torch; print(torch.__version__, torch.cuda.is_available())'
+```
 
-## Project methodology
+### 1. Smoke test with generated offline data
 
-1. Dataset acquisition.
-2. Data standardization and validation.
-3. URL feature extraction.
-4. Exploratory data analysis.
-5. Classical Machine Learning.
-6. Deep Learning.
-7. LLM and RAG-based detection.
-8. Experimental evaluation.
-9. Interactive demonstration.
+```bash
+bash scripts/run_demo.sh
+```
 
-## Datasets
+The synthetic dataset is not a real phishing benchmark; these results only establish that the pipeline runs. Output: `results/demo/analysis/`.
 
-| Dataset             | Year |           Samples | Status  |
-| ------------------- | ---: | ----------------: | ------- |
-| Hannousse-Yahiouche | 2020 |            11,430 | Planned |
-| PhiUSIIL            | 2024 |           235,795 | Planned |
-| LegitPhish          | 2025 |          ~101,200 | Planned |
-| PhreshPhish         | 2025 | Version-dependent | Planned |
-| CompPhish           | 2026 |            15,358 | Planned |
+### 2. Run the entire staged benchmark using your downloaded datasets and GPU
 
-## Installation
+```bash
+bash scripts/run_all.sh --device cuda --download-weights --jobs 4
+```
 
-The project uses Python and an isolated virtual environment.
+No phishing website is visited and no dataset is downloaded by the main runner. The explicit `--download-weights` flag downloads trusted-model checkpoint files from Hugging Face. For fully offline operation after installing dependencies, supply local checkpoint directories instead:
+
+```bash
+bash scripts/run_all.sh --device cuda \
+  --encoder-checkpoint /path/to/distilbert \
+  --llm-checkpoint /path/to/qwen \
+  --jobs 4
+```
+
+All classical models run on CPU by default. `--gpu-trees` additionally requests CUDA XGBoost and CatBoost (compatible builds required). The byte-based neural and pretrained models use the selected device. CUDA is checked before running. For no-GPU operation use `--device cpu`; to explicitly omit pretrained checkpoints use `--skip-pretrained`.
+
+### 3. Plan the full grid or run a subset
+
+```bash
+bash scripts/run_all.sh --mode full --device cuda --dry-run
+bash scripts/run_all.sh --mode full --device cuda --download-weights --jobs 4
+bash scripts/run_all.sh --device cuda --download-weights \
+  --stages baseline_all_models --strategies S02 S06 --max-runs-per-stage 10
+```
+
+Standard mode covers all model families, sources, cleaning profiles and compatible S01–S18 baseline protocols. Other dimensions are studied in controlled campaigns on S02/S06 by default. Full mode expands the campaigns to all protocols, three seeds, five holdout ratios, 3/5/10 outer folds, representation grids and optimization objectives/budgets. `--factorial` adds the enormous joint classical grid; use `--dry-run` first. Unsupported combinations and insufficient samples are not silently replaced with another protocol. Computationally expensive runs may take a very long time; default KNN/RBF-SVM caps are explicitly recorded, and `--max-train N` can cap other models (without capping evaluation sets). `--max-runs-per-stage` limits attempted runs, not the complete grid size. Repeat exactly the same command to resume completed matching fingerprints.
+
+## Data layout
+
+The main runner first reuses `data/interim/<dataset>/standardized.parquet` if present, otherwise `data/interim/<dataset>.csv`, otherwise the raw files configured in `configs/datasets.json`. The archive contains no real raw datasets. A missing requested source stops the run unless `--allow-partial-data` is passed explicitly. `all` never uses `synthetic.csv`. Known raw files:
+
+| Dataset | Relative file under data/raw | Label conversion to 0 legitimate, 1 phishing |
+|---|---|---|
+| Hannousse | hannousse/dataset_B_05_2020.csv | legitimate→0, phishing→1 |
+| PhiUSIIL | phiusiil/PhiUSIIL_Phishing_URL_Dataset.csv | 1→0, 0→1 |
+| LegitPhish | legitphish/url_features_extracted1.csv | 1→0, 0→1 |
+| CompPhish | compphish/Mapping_File.xlsx | 0→0, 1→1 |
+| PhreshPhish | phreshphish/train_full.csv + test_full.csv | benign→0, phish→1 |
+
+Unknown labels are rejected rather than guessed. Verify the mapping for the exact downloaded version. PhreshPhish official test rows are never used as training rows. No HTML is executed, downloaded or visited. The raw/interim/processed data and model weights must not be committed.
+
+## Canonical experiment dimensions
+
+- M00–M19: original M00–M15 plus Gradient Boosting, Bagging, Ridge and sklearn MLP. **M00 is Dummy; M05 is Random Forest.** The conflicting historical GPU catalog is not reused as equivalent.
+- S01–S18: original split definitions from `configs/experiments.json`, including URL/hostname/domain grouping, CV, repeated splits, chronology, official, external and LODO. **S06 is stratified domain-grouped holdout; S16 is official; S17/S18 are external.**
+- Three cleaning policies (`raw`, `conflict_free`, `deduplicated`), with causal training-only cleanup for temporal, official and external protocols.
+- F00–F26: feature ablation, statistical, wrapper, embedded and projection methods (82 configurations with all K values).
+- R01–R20: 38 handcrafted features, count, binary, TF-IDF, hashing, SVD, hybrids (139 requested grid configurations in full mode).
+- H00–H10: baseline, manual, grid/random, halving, GP, TPE, CMA-ES, multiobjective and Hyperband; compatibility restrictions apply.
+- L00–L26, P00–P13: nested learning-curve sizes and sampling strategies.
+- B00–B19: weights, resampling, ensemble alternatives, threshold optimization and prior-shift simulation.
+- N00–N06: seven classical NLP classifiers. D00–D04: CNN, BiGRU, Transformer, BiLSTM, character MLP. T00/T01: frozen encoder/head and LoRA. G00/G01: frozen causal LM/head and LoRA. Q00–Q03: retrieval classifier and constrained LLM zero-shot, few-shot and retrieval-augmented label scoring.
+- XAI: validation permutation importance, optional SHAP and LIME, and case-invariance diagnostics. No active testing of real websites.
+
+## Evidence and monitoring
+
+```bash
+python scripts/benchmark_status.py --output results/benchmark_gpu
+python scripts/benchmark_status.py --output results/benchmark_gpu --status failed
+python scripts/analyze_benchmark.py --input results/benchmark_gpu \
+  --output results/benchmark_gpu/analysis --kind real
+```
+
+Each completed model run has a fingerprint, effective configuration and metrics. The SQLite registry prevents repeating completed matching runs; `--recover-dead` conservatively reclaims dead local workers. Training-level checkpoints do not resume an interrupted model fit or Optuna trial. Logs and aggregate tables are separated from individual artifacts. In `metrics_only` mode models and individual predictions are omitted. `--storage research` saves test predictions and split membership; `--storage full` also saves models. Only load locally trusted serialized model files. The diagnostics campaign measures serialized size for its runs even if discarded.
+
+`results/benchmark_gpu/analysis/` contains the main inventory (`all_results.csv`), the selected code/data cohort (`comparison.csv`), validation ranking, per-dimension summaries, split diagnostics, learning curves, optimization history, thresholds, prevalence, explanations and generated PNGs. Some reports require corresponding campaign results. Descriptive averages across different protocols do not establish causal differences; match the complete cohort and partition fingerprints before comparing models. Synthetic results are always tagged separately.
+
+### Final independent confirmation (optional)
+
+To reserve PhreshPhish official test from all development experiments, including external evaluation, use a **new output directory**:
+
+```bash
+bash scripts/run_all.sh --device cuda --download-weights \
+  --reserve-final --final-confirmation --output results/final_study
+```
+
+This also removes domains/URL hashes shared with the reserved official set from development. Final confirmation is deliberately restricted to a fixed canonical baseline comparison on combined data, S06, deduplicated, seed 42; the candidate is selected by validation F1, frozen and evaluated once. It is not a final confirmation of every optimized neural configuration. If the official test was already inspected previously, disclose that prior exposure and use another independent holdout for a truly blind test.
 
 ## Documentation
 
-- [01 — Environment setup](docs/01_setup.md)
-- [02 — Dataset acquisition](docs/02_datasets.md)
-- [03 — Data standardization](docs/03_standardization.md)
-- [04 — Feature engineering](docs/04_feature_engineering.md)
-- [Scientific references](docs/references.md)
-
-## Security considerations
-
-URLs are treated as untrusted text. The feature extraction pipeline does not visit, execute or
-interact with potentially malicious websites.
-
-## Academic context
-
-This project is developed as part of the MWR course at the University of Vigo.
-
-## Project status
-
-Under development — Phase 1: dataset acquisition and feature engineering.
-
-## Data Standardization Pipeline
-
-ML-PUD integrates multiple public phishing URL datasets using a common data representation.
-
-The standardization stage provides:
-
-- Unified binary classification labels.
-- Conservative URL normalization.
-- Internationalized domain name support.
-- Offline public suffix extraction.
-- Dataset provenance tracking.
-- Deterministic SHA-256 URL identifiers.
-- Original partition preservation.
-- Duplicate and conflicting label detection.
-- Cross-dataset overlap analysis.
-- Domain-aware data leakage prevention.
-
-### Run standardization
-
-```bash
-python scripts/standardize_datasets.py --dataset all
-```
-
-### Run the global dataset audit
-
-```bash
-python scripts/audit_datasets.py
-```
-
-### Run unit tests
-
-```bash
-python -m pytest tests/ -v
-```
-
-All URL processing is performed locally without accessing potentially malicious websites.
-
-See [Data Standardization](docs/03_standardization.md) for additional methodological details.
-
-## Universal URL Feature Engineering
-
-ML-PUD implements a dataset-independent feature extraction pipeline containing 38 numerical URL
-features.
-
-The URL-v1 feature schema includes length, structural, statistical, lexical and character frequency
-indicators.
-
-The same feature extractor is designed to be reused during training, evaluation and production
-inference.
-
-### Generate feature matrices
-
-```bash
-python scripts/extract_features.py --dataset all
-```
-
-### Inspect feature quality
-
-```bash
-python scripts/inspect_features.py --dataset all
-```
-
-### Run automated tests
-
-```bash
-python -m pytest tests/ -v
-```
-
-Feature matrices are stored under `data/processed/url_v1/`, while statistical reports and integrity
-manifests are stored under `results/features/url_v1/`.
-
-See [Universal Feature Engineering](docs/04_feature_engineering.md) for additional information.
-
-## Classical Machine Learning Benchmark
-
-ML-PUD provides a configurable classical machine learning benchmark consisting of sixteen
-classification configurations, including a dummy baseline.
-
-The benchmark supports eighteen experimental splitting strategies and records predictive
-performance, false-positive rates, false-negative rates, training time, inference latency and model
-size.
-
-### Train an individual model
-
-```bash
-python scripts/train_ml.py \
-    --experiment EXPERIMENT_ID \
-    --model M01
-```
-
-### Run a comparative benchmark
-
-```bash
-python scripts/benchmark_ml.py \
-    --dataset hannousse \
-    --strategies S01 S02 S06 \
-    --profile baseline
-```
-
-### Compare model results
-
-```bash
-python scripts/compare_models.py
-```
-
-Results are stored under `results/ml/`.
-
-Trained models are stored locally under `models/classical/`.
-
-See [Classical Machine Learning Benchmark](docs/06_classical_machine_learning.md) for additional
-information.
-
-## Learning Curves and Scalability
-
-ML-PUD investigates the relationship between available training data, predictive performance and
-computational efficiency.
-
-The learning curve framework supports:
-
-- Fractional training budgets.
-- Absolute training budgets.
-- Reproducible nested training subsets.
-- Class-aware sampling.
-- Experimental sampling policy comparison.
-- Fixed validation and test partitions.
-
-Learning curve configurations are defined in:
-
-    configs/learning_curves.json
-
-### Run sampling tests
-
-    python -m pytest tests/test_learning_sampling.py -v
-
-### Documentation
-
-See [Learning Curves and Scalability Benchmark](docs/10_learning_curves.md) for methodological
-details.
-
-The initial sampling implementation is available. Full benchmark integration and additional sampling
-policies are under development.
-
-### Advanced Sampling Policies
-
-ML-PUD provides fourteen training sampling policies to investigate the influence of sample selection
-on phishing URL detection performance.
-
-| ID  | Sampling policy         |
-| --- | ----------------------- |
-| P00 | Original                |
-| P01 | Random nested           |
-| P02 | Stratified nested       |
-| P03 | Balanced nested         |
-| P04 | Domain grouped          |
-| P05 | Temporal oldest         |
-| P06 | Temporal newest         |
-| P07 | Source stratified       |
-| P08 | Source-class stratified |
-| P09 | Domain diverse          |
-| P10 | Source balanced         |
-| P11 | Class-domain diverse    |
-| P12 | Source-class balanced   |
-| P13 | Domain frequency        |
-
-Sampling configurations are defined in:
-
-    configs/sampling.json
-
-### Inspect Training Sampling Policies
-
-Sampling policies can be inspected independently before training machine learning models.
-
-    python scripts/inspect_sampling.py \
-        --train-parquet PATH_TO_TRAIN.parquet \
-        --learning all \
-        --sampling all \
-        --seeds 42
-
-### Sampling Diagnostics
-
-The inspection framework generates reports containing:
-
-- Effective training size.
-- Class distribution.
-- Class imbalance.
-- Domain diversity.
-- Source representation.
-- Temporal coverage.
-- Distribution differences.
-- Sampling execution time.
-
-### Learning Framework Tests
-
-    python -m pytest \
-        tests/test_learning_sampling.py \
-        tests/test_sampling_policies.py \
-        -v
-
-### Documentation
-
-- [Learning Curves](docs/10_learning_curves.md)
-- [Advanced Sampling Policies](docs/10_02_sampling_policies.md)
-
-The sampling framework does not access potentially malicious URLs or modify validation and test
-partitions.
-
-Full classifier benchmark integration is under development.
+- [Memoria de la demo (Spanish)](docs/MEMORIA_DEMO.md)
+- [GitHub traceability and migration (Spanish)](docs/GITHUB_TRACEABILITY.md)
+- [Technical status and limitations](docs/IMPLEMENTATION_STATUS.md)
+- [Local synthetic verification](evidence/verification/README.md)
+- [Original historical phase notes](docs/): older filenames and catalogs may describe previous versions. The current README and canonical configs take precedence.
+
+Run `python -m pytest -q` for automated tests. Run `ruff check . --fix`, `ruff format .` and `pre-commit run --all-files` in the installed development environment. The original source modules and documents retained under `legacy/` are historical references, not the current benchmark entry point.

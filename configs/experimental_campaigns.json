@@ -1,0 +1,106 @@
+{
+  "smoke": [
+    "--strategies",
+    "S02",
+    "S06",
+    "--models",
+    "M00",
+    "M02",
+    "--learning",
+    "L00",
+    "L06",
+    "--sampling",
+    "P02",
+    "--save-models"
+  ],
+  "models": [
+    "--models",
+    "all"
+  ],
+  "splits": [
+    "--strategies",
+    "all",
+    "--models",
+    "all"
+  ],
+  "cleaning": [
+    "--cleaning",
+    "all",
+    "--strategies",
+    "all",
+    "--models",
+    "all"
+  ],
+  "features": [
+    "--profiles",
+    "all",
+    "--selection",
+    "all",
+    "--models",
+    "all"
+  ],
+  "optimization": [
+    "--methods",
+    "all",
+    "--models",
+    "all"
+  ],
+  "learning": [
+    "--learning",
+    "all",
+    "--sampling",
+    "P02",
+    "--models",
+    "all"
+  ],
+  "sampling": [
+    "--learning",
+    "L06",
+    "L10",
+    "L00",
+    "--sampling",
+    "all",
+    "--models",
+    "all"
+  ],
+  "full": [
+    "--cleaning",
+    "all",
+    "--strategies",
+    "all",
+    "--models",
+    "all",
+    "--profiles",
+    "all",
+    "--selection",
+    "all",
+    "--methods",
+    "all",
+    "--learning",
+    "all",
+    "--sampling",
+    "all"
+  ],
+  "nlp": [
+    "--models",
+    "N00",
+    "N01",
+    "N02",
+    "N03",
+    "N04",
+    "N05",
+    "N06",
+    "--strategies",
+    "S02",
+    "S06"
+  ],
+  "deep": [
+    "--models",
+    "D00",
+    "D01",
+    "D02",
+    "--strategies",
+    "S02",
+    "S06"
+  ]
+}

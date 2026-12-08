@@ -19,7 +19,7 @@
     "M02": {
       "name": "Gaussian Naive Bayes",
       "params": {
-        "var_smoothing": 1e-9
+        "var_smoothing": 1e-09
       }
     },
     "M03": {
@@ -58,7 +58,7 @@
         "n_neighbors": 5,
         "weights": "distance"
       },
-      "max_train_samples": 100000
+      "max_train_samples": 0
     },
     "M08": {
       "name": "Linear SVM",
@@ -75,7 +75,7 @@
         "gamma": "scale",
         "cache_size": 1024
       },
-      "max_train_samples": 50000
+      "max_train_samples": 0
     },
     "M10": {
       "name": "SGD Classifier",
@@ -134,10 +134,37 @@
     }
   },
   "profiles": {
-    "smoke": ["M00", "M01", "M02", "M04"],
-    "baseline": ["M00", "M01", "M02", "M05"],
-    "fast": ["M00", "M01", "M02", "M03", "M04", "M08", "M10", "M12"],
-    "ensemble": ["M05", "M06", "M11", "M12", "M13", "M14", "M15"],
+    "smoke": [
+      "M00",
+      "M01",
+      "M02",
+      "M04"
+    ],
+    "baseline": [
+      "M00",
+      "M01",
+      "M02",
+      "M05"
+    ],
+    "fast": [
+      "M00",
+      "M01",
+      "M02",
+      "M03",
+      "M04",
+      "M08",
+      "M10",
+      "M12"
+    ],
+    "ensemble": [
+      "M05",
+      "M06",
+      "M11",
+      "M12",
+      "M13",
+      "M14",
+      "M15"
+    ],
     "all": [
       "M00",
       "M01",

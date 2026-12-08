@@ -1,105 +1,131 @@
 {
   "version": "1.0",
-  "description": "ML-PUD advanced training sampling policies",
   "default_seed": 42,
   "minimum_samples_per_class": 2,
   "policies": [
     {
       "id": "P00",
       "name": "original",
-      "description": "Preserve the complete original training partition",
+      "description": "original",
       "required_columns": [],
       "nested": true
     },
     {
       "id": "P01",
       "name": "random_nested",
-      "description": "Random nested sampling without replacement",
+      "description": "random nested",
       "required_columns": [],
       "nested": true
     },
     {
       "id": "P02",
       "name": "stratified_nested",
-      "description": "Approximately preserve the original class distribution",
-      "required_columns": ["label"],
+      "description": "stratified nested",
+      "required_columns": [
+        "label"
+      ],
       "nested": true
     },
     {
       "id": "P03",
       "name": "balanced_nested",
-      "description": "Prioritize equal class representation without replacement",
-      "required_columns": ["label"],
+      "description": "balanced nested",
+      "required_columns": [
+        "label"
+      ],
       "nested": true
     },
     {
       "id": "P04",
       "name": "domain_grouped",
-      "description": "Sample complete domain groups",
-      "required_columns": ["domain_group"],
+      "description": "domain grouped",
+      "required_columns": [
+        "domain_group"
+      ],
       "nested": true
     },
     {
       "id": "P05",
       "name": "temporal_oldest",
-      "description": "Prioritize the oldest training observations",
-      "required_columns": ["collection_date"],
+      "description": "temporal oldest",
+      "required_columns": [
+        "collection_date"
+      ],
       "nested": true
     },
     {
       "id": "P06",
       "name": "temporal_newest",
-      "description": "Prioritize the newest training observations",
-      "required_columns": ["collection_date"],
+      "description": "temporal newest",
+      "required_columns": [
+        "collection_date"
+      ],
       "nested": true
     },
     {
       "id": "P07",
       "name": "source_stratified",
-      "description": "Approximately preserve source distribution",
-      "required_columns": ["source"],
+      "description": "source stratified",
+      "required_columns": [
+        "source"
+      ],
       "nested": true
     },
     {
       "id": "P08",
       "name": "source_class_stratified",
-      "description": "Preserve joint source and class distribution",
-      "required_columns": ["source", "label"],
+      "description": "source class stratified",
+      "required_columns": [
+        "source",
+        "label"
+      ],
       "nested": true
     },
     {
       "id": "P09",
       "name": "domain_diverse",
-      "description": "Maximize early domain representation",
-      "required_columns": ["domain_group"],
+      "description": "domain diverse",
+      "required_columns": [
+        "domain_group"
+      ],
       "nested": true
     },
     {
       "id": "P10",
       "name": "source_balanced",
-      "description": "Prioritize equal source representation",
-      "required_columns": ["source"],
+      "description": "source balanced",
+      "required_columns": [
+        "source"
+      ],
       "nested": true
     },
     {
       "id": "P11",
       "name": "class_domain_diverse",
-      "description": "Prioritize class and domain diversity",
-      "required_columns": ["label", "domain_group"],
+      "description": "class domain diverse",
+      "required_columns": [
+        "label",
+        "domain_group"
+      ],
       "nested": true
     },
     {
       "id": "P12",
       "name": "source_class_balanced",
-      "description": "Prioritize equal representation of observed source-class groups",
-      "required_columns": ["source", "label"],
+      "description": "source class balanced",
+      "required_columns": [
+        "source",
+        "label"
+      ],
       "nested": true
     },
     {
       "id": "P13",
       "name": "domain_frequency",
-      "description": "Prioritize domains with the largest number of training samples",
-      "required_columns": ["domain_group"],
+      "description": "domain frequency",
+      "required_columns": [
+        "domain_group"
+      ],
       "nested": true
     }
   ]

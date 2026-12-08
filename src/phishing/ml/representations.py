@@ -162,3 +162,10 @@ def build_representation(
         remainder="drop",
         sparse_threshold=1.0,
     )
+
+
+def describe_representation(model, features):
+    transformer=model.named_steps['representation']
+    if isinstance(transformer,str): return {'representation_type':'numeric','output_dimensions':len(FEATURE_NAMES),'sparse':False,'branches':[]}
+    values=transformer.transform(features.iloc[:256]); is_sparse=sparse.issparse(values)
+    return {'representation_type':'sparse' if is_sparse else 'dense','output_dimensions':int(values.shape[1]),'sparse':is_sparse,'sample_density':float((values.nnz if is_sparse else np.count_nonzero(values))/max(1,values.shape[0]*values.shape[1])),'branches':[]}

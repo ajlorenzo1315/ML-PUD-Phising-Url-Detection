@@ -4,14 +4,7 @@ import re
 from urllib.parse import urlsplit
 
 import idna
-import tldextract
-
-PSL = tldextract.TLDExtract(
-    suffix_list_urls=(),
-    cache_dir=None,
-    fallback_to_snapshot=True,
-    include_psl_private_domains=True,
-)
+from phishing.psl import PSL
 
 SCHEME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://")
 

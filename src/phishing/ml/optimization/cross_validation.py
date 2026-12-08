@@ -22,7 +22,7 @@ def temporal_cv(
 ):
     dates = pd.to_datetime(
         metadata["collected_at"],
-        errors="raise",
+        errors="raise", format="mixed",
         utc=True,
     ).dt.normalize()
 

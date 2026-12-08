@@ -1,68 +1,39 @@
-import pytest
+from pathlib import Path
 
-from phishing.ml.legacy import (
-    legacy_key,
-    validate_metrics,
-)
+from phishing.ml.legacy import match_legacy, scan, write_audit
 
 
-def test_legacy_key_is_deterministic():
-    report = {
-        "experiment_id": "S01_test",
-        "model_id": "M01",
-        "seed": 42,
-        "config": {
-            "params": {
-                "C": 1.0,
-            },
-        },
-        "n_jobs": 4,
-    }
-
-    assert legacy_key(report) == legacy_key(report)
-
-
-def test_different_seeds():
-    report = {
-        "experiment_id": "S01_test",
-        "model_id": "M01",
-        "seed": 42,
-        "config": {},
-        "n_jobs": 4,
-    }
-
-    different = {
-        **report,
-        "seed": 123,
-    }
-
-    assert legacy_key(report) != legacy_key(different)
-
-
-def test_matching_metrics():
-    validate_metrics(
-        {"f1": 0.9},
-        {"f1": 0.9},
+def test_audit_and_exact_legacy_match(tmp_path: Path):
+    root = tmp_path / "results"
+    root.mkdir()
+    (root / "metrics.csv").write_text(
+        "dataset,profile,cleaning,strategy,model,seed,accuracy,f1\n"
+        "hannousse,baseline,raw,S01,M00,42,0.9,0.8\n"
+        "hannousse,baseline,raw,S02,M00,,0.91,0.82\n"
+        "hannousse,baseline,raw,S03,M00,42,9.0,0.82\n"
     )
+    entries = scan(root)
+    assert len(entries) == 3
+    assert sum(e["reuse_eligible"] for e in entries) == 1
+    assert sum(e["metrics_valid"] for e in entries) == 2
+    params = dict(dataset="hannousse", profile="baseline", cleaning="raw",
+                  strategy="S01", model="M00", seed=42)
+    assert match_legacy(entries, params, "0" * 64) is not None
+    assert match_legacy(entries, {**params, "strategy": "S02"}, "0" * 64) is None
+    summary = write_audit(entries, root, migrate=True)
+    assert summary["historical_inputs_verified"] == 0
+    assert (root / "registry" / "legacy_catalog.json").exists()
 
 
-def test_invalid_metrics():
-    with pytest.raises(
-        ValueError,
-        match="Metric mismatch",
-    ):
-        validate_metrics(
-            {"f1": 0.9},
-            {"f1": 0.5},
-        )
-
-
-def test_missing_metric():
-    with pytest.raises(
-        ValueError,
-        match="Missing metric",
-    ):
-        validate_metrics(
-            {},
-            {"f1": 0.9},
-        )
+def test_ambiguous_signature_not_reusable(tmp_path: Path):
+    root = tmp_path / "results"
+    root.mkdir()
+    (root / "metrics.csv").write_text(
+        "dataset,profile,cleaning,strategy,model,seed,accuracy\n"
+        "x,p,raw,S01,M00,1,0.8\n"
+        "x,p,raw,S01,M00,1,0.9\n"
+    )
+    assert match_legacy(scan(root), {
+        "dataset": "x", "profile": "p", "cleaning": "raw",
+        "strategy": "S01", "model": "M00", "seed": 1,
+    }, "0" * 64) is None

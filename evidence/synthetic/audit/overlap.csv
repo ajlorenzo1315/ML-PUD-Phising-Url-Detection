@@ -1,0 +1,10 @@
+source_a,source_b,url_overlap,domain_overlap
+synthetic_0,synthetic_0,200,98
+synthetic_0,synthetic_1,0,82
+synthetic_0,synthetic_2,0,81
+synthetic_1,synthetic_0,0,82
+synthetic_1,synthetic_1,200,101
+synthetic_1,synthetic_2,1,80
+synthetic_2,synthetic_0,0,81
+synthetic_2,synthetic_1,1,80
+synthetic_2,synthetic_2,200,97

@@ -1,267 +1,165 @@
+"""Conservative discovery/audit of historical benchmark metrics."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
 import json
 import math
+from collections import Counter
 from pathlib import Path
+from typing import Any
 
-import pandas as pd
+from .registry import METRIC_FIELDS, canonical_json, normalize_signature
 
-from phishing.features import FEATURE_NAMES
-from phishing.ml.fingerprint import (
-    sha256_file,
-    sha256_object,
-)
-from phishing.ml.metrics import evaluate_predictions
-
-ROOT = Path(__file__).resolve().parents[3]
-
-RESULT_DIR = ROOT / "results/ml"
-
-SPLIT_DIR = ROOT / "data/processed/splits"
-
-FEATURE_DIR = ROOT / "data/processed/url_v1"
-
-MODEL_DIR = ROOT / "models/classical"
-
-CATALOG_PATH = ROOT / "results/registry/legacy_catalog.json"
+IGNORED_DIRS = {"migration", "registry", ".git", "__pycache__"}
+CANDIDATE_TOKENS = ("metric", "result", "benchmark", "score", "comparison", "comparativa")
 
 
-def read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
-
-
-def current_data_identity(experiment_id):
-    manifest_path = SPLIT_DIR / experiment_id / "manifest.parquet"
-
-    manifest = pd.read_parquet(
-        manifest_path,
-        columns=["source"],
-    )
-
-    feature_hashes = {}
-
-    for source in sorted(manifest["source"].unique()):
-        feature_path = FEATURE_DIR / source / "features.parquet"
-
-        feature_hashes[source] = sha256_file(feature_path)
-
-    return {
-        "manifest_sha256": sha256_file(manifest_path),
-        "feature_files": feature_hashes,
-    }
-
-
-def legacy_key(report):
-    identity = {
-        "experiment_id": report["experiment_id"],
-        "model_id": report["model_id"],
-        "seed": report["seed"],
-        "config": report["config"],
-        "n_jobs": report["n_jobs"],
-    }
-
-    return sha256_object(identity)
-
-
-def validate_metrics(
-    reported,
-    recalculated,
-    tolerance=1e-8,
-):
-    for name, value in recalculated.items():
-        if name not in reported:
-            raise ValueError(f"Missing metric: {name}")
-
-        if not math.isclose(
-            float(reported[name]),
-            float(value),
-            abs_tol=tolerance,
-            rel_tol=tolerance,
-        ):
-            raise ValueError(f"Metric mismatch: {name}")
-
-
-def inspect_legacy_result(
-    metrics_path,
-    model_config,
-):
-    metrics_path = Path(metrics_path)
-
-    report = read_json(metrics_path)
-
-    if report.get("fingerprint"):
-        raise ValueError("Result already uses the new fingerprint system")
-
-    if report.get("feature_names") != list(FEATURE_NAMES):
-        raise ValueError("Feature schema mismatch")
-
-    if report["config"] != model_config:
-        raise ValueError("Model configuration mismatch")
-
-    experiment_id = report["experiment_id"]
-
-    manifest_path = SPLIT_DIR / experiment_id / "manifest.parquet"
-
-    manifest = pd.read_parquet(
-        manifest_path,
-        columns=[
-            "sample_id",
-            "label",
-            "split",
-        ],
-    )
-
-    if not manifest["sample_id"].is_unique:
-        raise ValueError("Duplicate manifest sample identifiers")
-
-    counts = manifest["split"].value_counts()
-
-    for split, field in [
-        ("train", "original_train_rows"),
-        ("validation", "validation_rows"),
-        ("test", "test_rows"),
-    ]:
-        if int(counts.get(split, 0)) != report[field]:
-            raise ValueError(f"Partition size mismatch: {split}")
-
-    if report.get("subsampled"):
-        raise ValueError("Historical training subset cannot be verified")
-
-    if report["train_rows"] != counts["train"]:
-        raise ValueError("Training size mismatch")
-
-    predictions_path = metrics_path.parent / "predictions.parquet"
-
-    if not predictions_path.is_file():
-        raise FileNotFoundError(predictions_path)
-
-    predictions = pd.read_parquet(predictions_path)
-
-    expected = (
-        manifest.loc[
-            manifest["split"] == "test",
-            ["sample_id", "label"],
-        ]
-        .sort_values("sample_id")
-        .reset_index(drop=True)
-    )
-
-    actual = (
-        predictions[["sample_id", "label"]]
-        .sort_values("sample_id")
-        .reset_index(drop=True)
-    )
-
-    pd.testing.assert_frame_equal(
-        expected,
-        actual,
-        check_dtype=False,
-    )
-
-    recalculated = evaluate_predictions(
-        predictions["label"],
-        predictions["prediction"],
-        predictions["score"],
-    )
-
-    validate_metrics(
-        report["test_metrics"],
-        recalculated,
-    )
-
-    if "threshold_prediction" in predictions:
-        recalculated_threshold = evaluate_predictions(
-            predictions["label"],
-            predictions["threshold_prediction"],
-            predictions["score"],
-        )
-
-        validate_metrics(
-            report["threshold_test_metrics"],
-            recalculated_threshold,
-        )
-
-    model_path = MODEL_DIR / report["run_id"] / "pipeline.joblib"
-
-    return {
-        "legacy_key": legacy_key(report),
-        "run_id": report["run_id"],
-        "experiment_id": experiment_id,
-        "model_id": report["model_id"],
-        "seed": report["seed"],
-        "n_jobs": report["n_jobs"],
-        "metrics_path": str(metrics_path.resolve()),
-        "metrics_sha256": sha256_file(metrics_path),
-        "predictions_path": str(predictions_path.resolve()),
-        "predictions_sha256": sha256_file(predictions_path),
-        "model_path": (str(model_path.resolve()) if model_path.is_file() else None),
-        "model_sha256": (sha256_file(model_path) if model_path.is_file() else None),
-        "current_data_identity": (current_data_identity(experiment_id)),
-        "verification": "legacy_compatible",
-        "historical_training_inputs_verified": False,
-        "resource_monitor_available": False,
-    }
-
-
-def load_catalog():
-    if not CATALOG_PATH.is_file():
-        return {}
-
-    return read_json(CATALOG_PATH)
-
-
-def find_compatible_legacy(
-    experiment_id,
-    model_id,
-    model_config,
-    seed,
-    n_jobs,
-    storage,
-):
-    catalog = load_catalog()
-
-    key = legacy_key(
-        {
-            "experiment_id": experiment_id,
-            "model_id": model_id,
-            "seed": seed,
-            "config": model_config,
-            "n_jobs": n_jobs,
-        }
-    )
-
-    candidates = catalog.get("results", {}).get(
-        key,
-        [],
-    )
-
-    for candidate in candidates:
-        try:
-            if candidate["current_data_identity"] != current_data_identity(
-                experiment_id
-            ):
-                continue
-
-            metrics_path = Path(candidate["metrics_path"])
-
-            predictions_path = Path(candidate["predictions_path"])
-
-            if sha256_file(metrics_path) != (candidate["metrics_sha256"]):
-                continue
-
-            if sha256_file(predictions_path) != (candidate["predictions_sha256"]):
-                continue
-
-            if storage["save_models"]:
-                model_path = candidate.get("model_path")
-
-                if not model_path:
+def _find_json_metadata(file: Path, results_root: Path) -> dict[str, Any]:
+    for parent in (file.parent, *file.parents):
+        if parent == results_root.parent:
+            break
+        for name in ("run_metadata.json", "experiment.json", "config.json", "fingerprint.json"):
+            candidate = parent / name
+            if candidate.exists() and candidate != file:
+                try:
+                    obj = json.loads(candidate.read_text(encoding="utf-8"))
+                    if isinstance(obj, dict):
+                        return obj
+                except (ValueError, OSError):
                     continue
+        if parent == results_root:
+            break
+    return {}
 
-                if sha256_file(model_path) != (candidate["model_sha256"]):
-                    continue
 
-            return candidate
+def _records(file: Path):
+    try:
+        if file.suffix.lower() == ".csv":
+            with file.open("r", encoding="utf-8-sig", errors="replace", newline="") as handle:
+                for index, row in enumerate(csv.DictReader(handle), start=2):
+                    yield index, row
+        elif file.suffix.lower() == ".json":
+            obj = json.loads(file.read_text(encoding="utf-8"))
+            if isinstance(obj, list):
+                for i, row in enumerate(obj):
+                    if isinstance(row, dict):
+                        yield i, row
+            elif isinstance(obj, dict):
+                rows = next((obj[k] for k in ("results", "runs", "experiments") if isinstance(obj.get(k), list)), None)
+                if rows is None:
+                    yield 0, obj
+                else:
+                    for i, row in enumerate(rows):
+                        if isinstance(row, dict):
+                            yield i, row
+    except (OSError, ValueError, UnicodeError, csv.Error):
+        return
 
-        except (OSError, ValueError, KeyError):
+
+def _metric_check(row: dict[str, Any]) -> tuple[bool, str, dict[str, float]]:
+    values = {}
+    for key, raw in row.items():
+        normalized = str(key).lower().strip().replace("-", "_").replace(" ", "_")
+        if normalized not in METRIC_FIELDS or raw is None or str(raw).strip() == "":
             continue
+        try:
+            number = float(raw)
+        except (ValueError, TypeError):
+            return False, f"non_numeric_{normalized}", {}
+        if not math.isfinite(number) or not 0 <= number <= 1:
+            return False, f"out_of_range_{normalized}", {}
+        values[normalized] = number
+    if not values:
+        return False, "no_recognized_metric", {}
+    return True, "ok", values
 
-    return None
+
+def scan(results_root: Path) -> list[dict[str, Any]]:
+    root = results_root.resolve()
+    if not root.exists():
+        return []
+    entries = []
+    for file in sorted(root.rglob("*")):
+        if not file.is_file() or file.suffix.lower() not in (".csv", ".json"):
+            continue
+        if any(part in IGNORED_DIRS for part in file.relative_to(root).parts):
+            continue
+        if not any(token in file.stem.lower() for token in CANDIDATE_TOKENS):
+            continue
+        shared_meta = _find_json_metadata(file, root)
+        for idx, record in _records(file):
+            record = {str(k).strip(): v for k, v in record.items() if k}
+            ok, reason, metrics = _metric_check(record)
+            fields = shared_meta.copy()
+            fields.update({key: value for key, value in record.items() if value is not None and value != ""})
+            # Some legacy JSONs place the reproducible identity under 'params'.
+            if isinstance(shared_meta.get("params"), dict):
+                fields["params"] = {**shared_meta["params"], **record}
+            signature = normalize_signature(fields)
+            explicit_hash = fields.get("run_fingerprint") or fields.get("fingerprint")
+            explicit_hash = explicit_hash if isinstance(explicit_hash, str) and len(explicit_hash) == 64 else None
+            record_id = hashlib.sha256(
+                f"{file.relative_to(root).as_posix()}:{idx}".encode("utf-8")
+            ).hexdigest()[:20]
+            entries.append({
+                "legacy_id": record_id,
+                "result_file": str(file),
+                "result_index": idx,
+                "metrics_valid": ok,
+                "audit_reason": reason if not ok else ("complete_signature" if signature else "missing_signature"),
+                "metrics": metrics,
+                "signature": signature,
+                "declared_fingerprint": explicit_hash,
+                "historical_training_inputs_verified": False,
+                "reuse_eligible": ok and signature is not None,
+            })
+    return entries
+
+
+def match_legacy(
+    entries: list[dict[str, Any]],
+    params: dict[str, Any],
+    digest: str,
+) -> dict[str, Any] | None:
+    """Explicit trust + full signature match only; no filename-based guessing."""
+    signature = normalize_signature(params)
+    if not signature:
+        return None
+    candidates = [
+        entry for entry in entries
+        if entry.get("reuse_eligible")
+        and entry.get("signature") == signature
+        and (not entry.get("declared_fingerprint") or entry["declared_fingerprint"] == digest)
+        and Path(entry["result_file"]).is_file()
+    ]
+    # Ambiguous legacy rows cannot be reliably associated with one run.
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def write_audit(entries: list[dict[str, Any]], results_root: Path, *, migrate: bool):
+    out = results_root / "migration"
+    out.mkdir(parents=True, exist_ok=True)
+    with (out / "audit.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=[
+            "legacy_id", "result_file", "result_index", "metrics_valid", "audit_reason",
+            "reuse_eligible", "historical_training_inputs_verified", "signature", "metrics", "declared_fingerprint",
+        ])
+        writer.writeheader()
+        for e in entries:
+            writer.writerow({**e, "signature": canonical_json(e.get("signature")), "metrics": canonical_json(e.get("metrics"))})
+    counts = Counter(e["audit_reason"] for e in entries)
+    summary = {
+        "total_legacy_rows": len(entries),
+        "valid_metrics": sum(e["metrics_valid"] for e in entries),
+        "potentially_reusable_with_explicit_trust": sum(e["reuse_eligible"] for e in entries),
+        "by_reason": dict(sorted(counts.items())),
+        "historical_inputs_verified": 0,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    if migrate:
+        target = results_root / "registry" / "legacy_catalog.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps({"schema": "mlpud-legacy-v1", "entries": entries}, indent=2, ensure_ascii=False), encoding="utf-8")
+    return summary

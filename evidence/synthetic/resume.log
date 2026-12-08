@@ -1,0 +1,10 @@
+['/opt/pyvenv/bin/python', '/mnt/data/ML-PUD-complete/scripts/benchmark_ml.py', '--dataset', 'synthetic', '--output', 'results/final_smoke', '--max-runs', '0', '--strategies', 'S02', 'S06', '--models', 'M00', 'M02', '--learning', 'L00', 'L06', '--sampling', 'P02', '--save-models']
+[REGISTRY] skip_completed 4ec9e9fb3001
+[REGISTRY] skip_completed 8ba9eea6ce6e
+[REGISTRY] skip_completed 0a23aaf99f36
+[REGISTRY] skip_completed 36f3ea22bcf4
+[REGISTRY] skip_completed 869753d3010b
+[REGISTRY] skip_completed 02490aef5316
+[REGISTRY] skip_completed 4dc9a0c8fbe3
+[REGISTRY] skip_completed 3fc758f51983
+[SUMMARY] {'pending': 0, 'running': 0, 'completed': 8, 'legacy_reused': 0, 'failed': 0, 'interrupted': 0} planned 8 attempted 0

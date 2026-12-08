@@ -16,7 +16,7 @@ def prepare_dates(
 
     data["_date"] = pd.to_datetime(
         data["collected_at"],
-        errors="coerce",
+        errors="coerce", format="mixed",
         utc=True,
     ).dt.normalize()
 

@@ -1,0 +1,23 @@
+[COMPLETED] synthetic S02 N00 H00 L00 P00 0.7957
+[COMPLETED] synthetic S02 N01 H00 L00 P00 0.7529
+[COMPLETED] synthetic S02 N02 H00 L00 P00 0.7379
+[COMPLETED] synthetic S02 N03 H00 L00 P00 0.7209
+[COMPLETED] synthetic S02 N04 H00 L00 P00 0.7529
+[COMPLETED] synthetic S02 N05 H00 L00 P00 0.7957
+[COMPLETED] synthetic S02 N06 H00 L00 P00 0.7442
+[COMPLETED] synthetic S02 D00 H00 L00 P00 0.8132
+[COMPLETED] synthetic S02 D01 H00 L00 P00 0.725
+/opt/pyvenv/lib/python3.13/site-packages/torch/nn/modules/transformer.py:531: UserWarning: The PyTorch API of nested tensors is in prototype stage and will change in the near future. We recommend specifying layout=torch.jagged when constructing a nested tensor, as this layout receives active development, has better operator coverage, and works with torch.compile. (Triggered internally at /pytorch/aten/src/ATen/NestedTensorImpl.cpp:178.)
+  output = torch._nested_tensor_from_mask(
+[COMPLETED] synthetic S02 D02 H00 L00 P00 0.7957
+[COMPLETED] synthetic S06 N00 H00 L00 P00 0.8269
+[COMPLETED] synthetic S06 N01 H00 L00 P00 0.8081
+[COMPLETED] synthetic S06 N02 H00 L00 P00 0.8
+[COMPLETED] synthetic S06 N03 H00 L00 P00 0.7925
+[COMPLETED] synthetic S06 N04 H00 L00 P00 0.8039
+[COMPLETED] synthetic S06 N05 H00 L00 P00 0.8269
+[COMPLETED] synthetic S06 N06 H00 L00 P00 0.6726
+[COMPLETED] synthetic S06 D00 H00 L00 P00 0.8
+[COMPLETED] synthetic S06 D01 H00 L00 P00 0.7767
+[COMPLETED] synthetic S06 D02 H00 L00 P00 0.75
+[SUMMARY] {'pending': 0, 'running': 0, 'completed': 20, 'legacy_reused': 0, 'failed': 0, 'interrupted': 0} planned 20 attempted 20

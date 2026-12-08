@@ -6,7 +6,7 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG_PATH = ROOT / "configs" / "datasets.json"
+CONFIG_PATH = ROOT / "configs" / "datasets_legacy.json"
 
 TIMEOUT = (15, 120)
 

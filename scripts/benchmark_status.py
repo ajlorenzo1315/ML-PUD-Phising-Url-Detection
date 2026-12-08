@@ -1,94 +1,31 @@
-import argparse
-
+import argparse, sqlite3, json
+from pathlib import Path
 import pandas as pd
-
-from phishing.ml.experiment_registry import ExperimentRegistry
-
+from phishing.ml.registry import ExperimentRegistry
 
 def main():
-    parser = argparse.ArgumentParser()
-
-    parser.add_argument(
-        "--status",
-        choices=[
-            "pending",
-            "running",
-            "completed",
-            "failed",
-            "interrupted",
-        ],
-        default=None,
-    )
-
-    parser.add_argument(
-        "--limit",
-        type=int,
-        default=20,
-    )
-
-    args = parser.parse_args()
-
-    registry = ExperimentRegistry()
-
-    summary = registry.summary()
-
-    total = sum(summary.values())
-
-    completed = summary.get(
-        "completed",
-        0,
-    )
-
-    legacy_reused = summary.get(
-        "legacy_reused",
-        0,
-    )
-
-    resolved = completed + legacy_reused
-
-    print("\n=== EXPERIMENT REGISTRY ===")
-
-    print(f"Total: {total}")
-
-    for name in [
-        "pending",
-        "running",
-        "completed",
-        "failed",
-        "interrupted",
-    ]:
-        print(f"{name:15s}: {summary.get(name, 0)}")
-
-    if total:
-        progress = resolved / total
-
-        width = 40
-
-        filled = int(progress * width)
-
-        bar = "#" * filled + "-" * (width - filled)
-
-        print(f"\n[{bar}] {progress:.2%}")
-
-    records = registry.list_experiments(args.status)
-
-    if not records:
-        return
-
-    frame = pd.DataFrame(records)
-
-    columns = [
-        "experiment_id",
-        "model_id",
-        "seed",
-        "status",
-        "attempts",
-        "duration_seconds",
-        "error",
-    ]
-
-    print(frame[columns].tail(args.limit).to_string(index=False))
-
-
-if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument('--output', type=Path, default=Path('results/benchmark_gpu'))
+    p.add_argument('--status')
+    p.add_argument('--limit', type=int, default=20)
+    p.add_argument('--recover-dead', action='store_true')
+    a = p.parse_args()
+    db = a.output / 'experiments.sqlite'
+    if not db.is_file():
+        raise SystemExit(f'Registry not found: {db}')
+    reg = ExperimentRegistry(db)
+    if a.recover_dead:
+        print('Recovered:', reg.recover_dead())
+    print(json.dumps(reg.summary(), indent=2))
+    with sqlite3.connect(db) as con:
+        query = 'select fingerprint,status,error,updated_at,config_json from experiments'
+        args = []
+        if a.status:
+            query += ' where status=?'
+            args.append(a.status)
+        frame = pd.read_sql_query(query + ' order by updated_at desc limit ?', con, params=[*args, a.limit])
+    for _, row in frame.iterrows():
+        params = json.loads(row.config_json).get('params', {})
+        print(row.status, params.get('dataset'), params.get('strategy'), params.get('model'), row.fingerprint[:12], row.error or '')
+if __name__ == '__main__':
     main()

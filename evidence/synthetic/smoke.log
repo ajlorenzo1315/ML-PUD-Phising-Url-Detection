@@ -1,0 +1,10 @@
+['/opt/pyvenv/bin/python', '/mnt/data/ML-PUD-complete/scripts/benchmark_ml.py', '--dataset', 'synthetic', '--output', 'results/final_smoke', '--max-runs', '0', '--strategies', 'S02', 'S06', '--models', 'M00', 'M02', '--learning', 'L00', 'L06', '--sampling', 'P02', '--save-models']
+[COMPLETED] synthetic S02 M00 H00 L00 P02 0.7917
+[COMPLETED] synthetic S02 M02 H00 L00 P02 0.7391
+[COMPLETED] synthetic S02 M00 H00 L06 P02 0.764
+[COMPLETED] synthetic S02 M02 H00 L06 P02 0.6783
+[COMPLETED] synthetic S06 M00 H00 L00 P02 0.78
+[COMPLETED] synthetic S06 M02 H00 L00 P02 0.7475
+[COMPLETED] synthetic S06 M00 H00 L06 P02 0.8235
+[COMPLETED] synthetic S06 M02 H00 L06 P02 0.6087
+[SUMMARY] {'pending': 0, 'running': 0, 'completed': 8, 'legacy_reused': 0, 'failed': 0, 'interrupted': 0} planned 8 attempted 8
