@@ -98,3 +98,17 @@ models/*
 
 # Individual predictions
 results/ml/**/predictions.parquet
+
+# Synthetic demonstration datasets
+data/demo/*
+!data/demo/.gitkeep
+
+# Generated learning curve artifacts
+results/learning_curves/**/*.parquet
+results/learning_curves/**/*.joblib
+results/learning_curves/**/*.pkl
+
+# Sampling inspection artifacts
+results/learning_curves/**/sampling_results.csv
+results/learning_curves/**/sampling_completed.csv
+results/learning_curves/**/sampling_skipped.csv

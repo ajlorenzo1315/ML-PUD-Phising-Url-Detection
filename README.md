@@ -206,3 +206,69 @@ details.
 
 The initial sampling implementation is available. Full benchmark integration and additional sampling
 policies are under development.
+
+### Advanced Sampling Policies
+
+ML-PUD provides fourteen training sampling policies to investigate the influence of sample selection
+on phishing URL detection performance.
+
+| ID  | Sampling policy         |
+| --- | ----------------------- |
+| P00 | Original                |
+| P01 | Random nested           |
+| P02 | Stratified nested       |
+| P03 | Balanced nested         |
+| P04 | Domain grouped          |
+| P05 | Temporal oldest         |
+| P06 | Temporal newest         |
+| P07 | Source stratified       |
+| P08 | Source-class stratified |
+| P09 | Domain diverse          |
+| P10 | Source balanced         |
+| P11 | Class-domain diverse    |
+| P12 | Source-class balanced   |
+| P13 | Domain frequency        |
+
+Sampling configurations are defined in:
+
+    configs/sampling.json
+
+### Inspect Training Sampling Policies
+
+Sampling policies can be inspected independently before training machine learning models.
+
+    python scripts/inspect_sampling.py \
+        --train-parquet PATH_TO_TRAIN.parquet \
+        --learning all \
+        --sampling all \
+        --seeds 42
+
+### Sampling Diagnostics
+
+The inspection framework generates reports containing:
+
+- Effective training size.
+- Class distribution.
+- Class imbalance.
+- Domain diversity.
+- Source representation.
+- Temporal coverage.
+- Distribution differences.
+- Sampling execution time.
+
+### Learning Framework Tests
+
+    python -m pytest \
+        tests/test_learning_sampling.py \
+        tests/test_sampling_policies.py \
+        -v
+
+### Documentation
+
+- [Learning Curves](docs/10_learning_curves.md)
+- [Advanced Sampling Policies](docs/10_02_sampling_policies.md)
+
+The sampling framework does not access potentially malicious URLs or modify validation and test
+partitions.
+
+Full classifier benchmark integration is under development.
