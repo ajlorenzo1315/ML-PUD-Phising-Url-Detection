@@ -57,8 +57,10 @@ def dependency_versions():
         "catboost",
         "tldextract",
         "idna",
+        "optuna",
+        "cmaes",
+        "torch",
     ]
-
     versions = {}
 
     for package in packages:
@@ -96,6 +98,19 @@ def experiment_fingerprint(
 ):
     manifest = ROOT / "data/processed/splits" / experiment_id / "manifest.parquet"
 
+    representation_config = model_config.get(
+        "representation",
+        {"id": "R01"},
+    )
+
+    url_files = {}
+
+    if representation_config["id"] != "R01":
+        for source in sorted(sources):
+            url_path = ROOT / "data/interim" / source / "standardized.parquet"
+
+            url_files[source] = sha256_file(url_path)
+
     feature_files = {}
 
     for source in sorted(sources):
@@ -115,6 +130,7 @@ def experiment_fingerprint(
         "feature_files": feature_files,
         "code": code_fingerprint(),
         "dependencies": dependency_versions(),
+        "standardized_url_files": url_files,
     }
 
     return sha256_object(identity), identity

@@ -20,6 +20,10 @@ from sklearn.svm import SVC, LinearSVC
 from sklearn.tree import DecisionTreeClassifier
 
 from phishing.ml.feature_selection import build_selector
+from phishing.ml.representations import (
+    SafeDenseTransformer,
+    build_representation,
+)
 
 SCALED_MODELS = {
     "M01",
@@ -160,10 +164,61 @@ def build_model(
         inner_cv=inner_cv,
     )
 
+    representation_config = config.get(
+        "representation",
+        {"id": "R01"},
+    )
+
+    representation_id = representation_config["id"]
+
+    selection_config = config.get(
+        "feature_selection",
+        {"method": "all"},
+    )
+
+    is_textual = representation_id != "R01"
+
+    if is_textual and (selection_config["method"] != "all"):
+        raise ValueError(
+            "URL-v1 feature selection cannot be applied to textual representations"
+        )
+
+    representation = build_representation(
+        config=representation_config,
+        seed=seed,
+    )
+
+    if is_textual:
+        selector = "passthrough"
+
+        preprocessing = (
+            StandardScaler(with_mean=False)
+            if model_id in SCALED_MODELS
+            else "passthrough"
+        )
+
+    else:
+        selector = build_selector(
+            config=selection_config,
+            seed=seed,
+            n_jobs=n_jobs,
+            inner_cv=inner_cv,
+        )
+
+        preprocessing = StandardScaler() if model_id in SCALED_MODELS else "passthrough"
+
+    dense_transformer = (
+        SafeDenseTransformer(maximum_mb=512)
+        if is_textual and model_id in {"M02", "M12"}
+        else "passthrough"
+    )
+
     return Pipeline(
         [
+            ("representation", representation),
             ("selection", selector),
             ("preprocessing", preprocessing),
+            ("dense_conversion", dense_transformer),
             ("classifier", estimator),
         ]
     )

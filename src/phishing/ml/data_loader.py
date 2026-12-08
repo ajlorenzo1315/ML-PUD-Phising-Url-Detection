@@ -12,7 +12,10 @@ FEATURE_DIR = ROOT / "data/processed/url_v1"
 SPLIT_DIR = ROOT / "data/processed/splits"
 
 
-def load_experiment(experiment_id):
+def load_experiment(
+    experiment_id,
+    include_urls=False,
+):
     manifest_path = SPLIT_DIR / experiment_id / "manifest.parquet"
 
     if not manifest_path.is_file():
@@ -76,7 +79,49 @@ def load_experiment(experiment_id):
     if not np.isfinite(merged[FEATURE_NAMES].to_numpy()).all():
         raise ValueError("Non-finite features")
 
-    partitions = {}
+    if include_urls:
+        url_frames = []
+
+        for source in manifest["source"].unique():
+            url_path = ROOT / "data/interim" / source / "standardized.parquet"
+
+            url_frame = pd.read_parquet(
+                url_path,
+                columns=[
+                    "sample_id",
+                    "url_raw",
+                ],
+            )
+
+            url_frames.append(url_frame)
+
+        url_matrix = pd.concat(
+            url_frames,
+            ignore_index=True,
+        )
+
+        merged = merged.merge(
+            url_matrix,
+            on="sample_id",
+            how="left",
+            validate="one_to_one",
+        )
+
+        if merged["url_raw"].isna().any():
+            raise ValueError("Missing URL records")
+
+        if (
+            not merged["url_raw"]
+            .map(lambda value: isinstance(value, str) and bool(value.strip()))
+            .all()
+        ):
+            raise ValueError("Invalid URL strings")
+
+    input_columns = list(FEATURE_NAMES)
+
+    if include_urls:
+        input_columns.append("url_raw")
+        partitions = {}
 
     for name in [
         "train",
@@ -96,7 +141,9 @@ def load_experiment(experiment_id):
                     "sample_id",
                     "source",
                     "domain_group",
+                    "hostname",
                     "url_hash",
+                    "collected_at",
                 ]
             ],
         }

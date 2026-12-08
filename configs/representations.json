@@ -1,0 +1,148 @@
+{
+  "schema_version": "1.0",
+  "default_representation": "R01",
+  "vocabulary_sizes": [1000, 5000, 10000, 25000, 50000],
+  "hashing_dimensions": [1024, 4096, 16384, 65536],
+  "svd_components": [32, 64, 128, 256],
+  "defaults": {
+    "max_features": 10000,
+    "min_df": 2,
+    "lowercase": false,
+    "hashing_features": 16384,
+    "svd_components": 128
+  },
+  "representations": {
+    "R01": {
+      "name": "URL-v1",
+      "numeric": true,
+      "branches": []
+    },
+    "R02": {
+      "name": "Character Count",
+      "branches": [{ "type": "count", "analyzer": "char", "ngram_range": [1, 1] }]
+    },
+    "R03": {
+      "name": "Character Binary",
+      "branches": [
+        { "type": "count", "analyzer": "char", "ngram_range": [1, 1], "binary": true }
+      ]
+    },
+    "R04": {
+      "name": "Character TF-IDF",
+      "branches": [{ "type": "tfidf", "analyzer": "char", "ngram_range": [1, 1] }]
+    },
+    "R05": {
+      "name": "Character Bigrams",
+      "branches": [{ "type": "count", "analyzer": "char", "ngram_range": [2, 2] }]
+    },
+    "R06": {
+      "name": "Character Trigrams",
+      "branches": [{ "type": "count", "analyzer": "char", "ngram_range": [3, 3] }]
+    },
+    "R07": {
+      "name": "Character 2-5 grams",
+      "branches": [{ "type": "tfidf", "analyzer": "char", "ngram_range": [2, 5] }]
+    },
+    "R08": {
+      "name": "Token Count",
+      "branches": [{ "type": "count", "analyzer": "word", "ngram_range": [1, 1] }]
+    },
+    "R09": {
+      "name": "Token TF-IDF",
+      "branches": [{ "type": "tfidf", "analyzer": "word", "ngram_range": [1, 1] }]
+    },
+    "R10": {
+      "name": "Token 1-3 grams",
+      "branches": [{ "type": "tfidf", "analyzer": "word", "ngram_range": [1, 3] }]
+    },
+    "R11": {
+      "name": "Character Hashing",
+      "branches": [{ "type": "hashing", "analyzer": "char", "ngram_range": [2, 5] }]
+    },
+    "R12": {
+      "name": "Token Hashing",
+      "branches": [{ "type": "hashing", "analyzer": "word", "ngram_range": [1, 3] }]
+    },
+    "R13": {
+      "name": "Character TF-IDF + SVD",
+      "branches": [
+        { "type": "tfidf", "analyzer": "char", "ngram_range": [2, 5], "svd": true }
+      ]
+    },
+    "R14": {
+      "name": "Token TF-IDF + SVD",
+      "branches": [
+        { "type": "tfidf", "analyzer": "word", "ngram_range": [1, 3], "svd": true }
+      ]
+    },
+    "R15": {
+      "name": "Character + Token TF-IDF",
+      "branches": [
+        { "type": "tfidf", "analyzer": "char", "ngram_range": [2, 5] },
+        { "type": "tfidf", "analyzer": "word", "ngram_range": [1, 3] }
+      ]
+    },
+    "R16": {
+      "name": "URL-v1 + Character Count",
+      "numeric": true,
+      "branches": [{ "type": "count", "analyzer": "char", "ngram_range": [1, 1] }]
+    },
+    "R17": {
+      "name": "URL-v1 + Character TF-IDF",
+      "numeric": true,
+      "branches": [{ "type": "tfidf", "analyzer": "char", "ngram_range": [2, 5] }]
+    },
+    "R18": {
+      "name": "URL-v1 + Token TF-IDF",
+      "numeric": true,
+      "branches": [{ "type": "tfidf", "analyzer": "word", "ngram_range": [1, 3] }]
+    },
+    "R19": {
+      "name": "URL-v1 + Character + Token TF-IDF",
+      "numeric": true,
+      "branches": [
+        { "type": "tfidf", "analyzer": "char", "ngram_range": [2, 5] },
+        { "type": "tfidf", "analyzer": "word", "ngram_range": [1, 3] }
+      ]
+    },
+    "R20": {
+      "name": "URL-v1 + TF-IDF + SVD",
+      "numeric": true,
+      "branches": [
+        { "type": "tfidf", "analyzer": "char", "ngram_range": [2, 5], "svd": true },
+        { "type": "tfidf", "analyzer": "word", "ngram_range": [1, 3], "svd": true }
+      ]
+    }
+  },
+  "profiles": {
+    "baseline": ["R01"],
+    "character": ["R02", "R03", "R04", "R05", "R06", "R07"],
+    "token": ["R08", "R09", "R10"],
+    "hashing": ["R11", "R12"],
+    "projection": ["R13", "R14"],
+    "hybrid": ["R15", "R16", "R17", "R18", "R19", "R20"],
+    "compact": ["R01", "R13", "R14", "R20"],
+    "all": [
+      "R01",
+      "R02",
+      "R03",
+      "R04",
+      "R05",
+      "R06",
+      "R07",
+      "R08",
+      "R09",
+      "R10",
+      "R11",
+      "R12",
+      "R13",
+      "R14",
+      "R15",
+      "R16",
+      "R17",
+      "R18",
+      "R19",
+      "R20"
+    ]
+  }
+}

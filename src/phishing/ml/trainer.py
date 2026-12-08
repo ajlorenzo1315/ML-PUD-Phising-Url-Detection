@@ -20,7 +20,16 @@ from phishing.ml.metrics import (
     get_scores,
     select_threshold,
 )
+from phishing.ml.optimization.cross_validation import (
+    build_internal_cv,
+)
+from phishing.ml.optimization.optimizer import (
+    optimize_model,
+)
 from phishing.ml.registry import build_model
+from phishing.ml.representations import (
+    describe_representation,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -40,7 +49,17 @@ def train_experiment(
     save_model=True,
     save_predictions=True,
 ):
-    partitions = load_experiment(experiment_id)
+    representation_config = model_config.get(
+        "representation",
+        {"id": "R01", "name": "URL-v1"},
+    )
+
+    representation_id = representation_config["id"]
+
+    partitions = load_experiment(
+        experiment_id,
+        include_urls=representation_id != "R01",
+    )
 
     train = partitions["train"]
     validation = partitions["validation"]
@@ -153,16 +172,91 @@ def train_experiment(
         inner_cv=inner_cv,
     )
 
+    optimization_config = model_config.get(
+        "optimization",
+        {
+            "id": "H00",
+            "method": "baseline",
+        },
+    )
+
+    optimization_method = optimization_config["method"]
+
+    if optimization_method != "baseline":
+        if selection_config["method"] in {
+            "sequential_forward",
+            "sequential_backward",
+        }:
+            raise ValueError(
+                "Sequential selection combined with "
+                "nested optimization requires "
+                "a dedicated nested CV implementation"
+            )
+
+        split_report_path = ROOT / "results/splits" / experiment_id / "summary.json"
+
+        split_report = json.loads(split_report_path.read_text(encoding="utf-8"))
+
+        training_metadata = train["metadata"].loc[X_train.index]
+
+        optimization_cv = build_internal_cv(
+            features=X_train,
+            labels=y_train,
+            metadata=training_metadata,
+            strategy=split_report["strategy"],
+            folds=optimization_config.get(
+                "cv_folds",
+                3,
+            ),
+            seed=seed,
+            gap_days=optimization_config.get(
+                "gap_days",
+                7,
+            ),
+        )
+
+    else:
+        optimization_cv = None
+
+    model, optimization_report = optimize_model(
+        model=model,
+        model_id=model_id,
+        features=X_train,
+        labels=y_train,
+        cv=optimization_cv,
+        config=optimization_config,
+        seed=seed,
+    )
+
     start = time.perf_counter()
 
     model.fit(
         X_train,
         y_train,
     )
-    feature_report = describe_fitted_selector(
+    representation_report = describe_representation(
         model,
         X_train,
     )
+
+    if representation_id == "R01":
+        feature_report = describe_fitted_selector(
+            model,
+            X_train,
+        )
+
+        final_dimensions = feature_report["output_features"]
+
+    else:
+        final_dimensions = int(representation_report["output_dimensions"])
+
+        feature_report = {
+            "input_features": None,
+            "output_features": final_dimensions,
+            "selected_features": None,
+            "representation_type": "textual",
+        }
+
     training_seconds = time.perf_counter() - start
 
     validation_scores, score_type = get_scores(
@@ -292,7 +386,44 @@ def train_experiment(
         "feature_selection_report": feature_report,
         "input_feature_count": feature_report["input_features"],
         "output_feature_count": feature_report["output_features"],
+        "representation_id": representation_id,
+        "representation_config": representation_config,
+        "representation_report": representation_report,
+        "final_dimensions": final_dimensions,
+        "optimization_id": optimization_config.get(
+            "id",
+            "H00",
+        ),
+        "optimization_config": optimization_config,
+        "optimization_report": optimization_report,
+        "optimization_seconds": optimization_report["optimization_seconds"],
+        "best_hyperparameters": optimization_report["best_params"],
+        "total_fit_seconds": (
+            training_seconds + optimization_report["optimization_seconds"]
+        ),
     }
+
+    optimization_history = optimization_report.pop(
+        "history",
+        [],
+    )
+
+    if optimization_history:
+        history_path = output_dir / "optimization_history.json"
+
+        temporary_history = history_path.with_suffix(".json.part")
+
+        temporary_history.write_text(
+            json.dumps(
+                optimization_history,
+                indent=4,
+                allow_nan=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+        temporary_history.replace(history_path)
 
     metrics_path = output_dir / "metrics.json"
 

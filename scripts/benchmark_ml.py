@@ -134,6 +134,18 @@ def parse_args():
         help="Feature selection configuration as JSON",
     )
 
+    parser.add_argument(
+        "--representation-config",
+        type=json.loads,
+        default=None,
+    )
+
+    parser.add_argument(
+        "--optimization-config",
+        type=json.loads,
+        default=None,
+    )
+
     return parser.parse_args()
 
 
@@ -231,6 +243,14 @@ def run_benchmark(args):
     if args.feature_config is not None:
         for model_config in config["models"].values():
             model_config["feature_selection"] = args.feature_config.copy()
+
+    if args.representation_config is not None:
+        for model_config in config["models"].values():
+            model_config["representation"] = args.representation_config.copy()
+
+    if args.optimization_config is not None:
+        for model_config in config["models"].values():
+            model_config["optimization"] = args.optimization_config.copy()
 
     storage = storage_policy(
         args.storage,

@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0",
+  "default_method": "H00",
+  "default_trials": 30,
+  "default_cv_folds": 3,
+  "default_timeout_seconds": 3600,
+  "trial_budgets": [10, 30, 50, 100],
+  "cv_folds": [3, 5],
+  "scoring": ["f1", "f2", "balanced_accuracy", "roc_auc", "average_precision", "mcc"],
+  "default_scoring": "f1",
+  "methods": {
+    "H00": {
+      "name": "Baseline",
+      "method": "baseline"
+    },
+    "H01": {
+      "name": "Manual Search",
+      "method": "manual"
+    },
+    "H02": {
+      "name": "Grid Search",
+      "method": "grid"
+    },
+    "H03": {
+      "name": "Randomized Search",
+      "method": "random"
+    },
+    "H04": {
+      "name": "Halving Grid Search",
+      "method": "halving_grid"
+    },
+    "H05": {
+      "name": "Halving Random Search",
+      "method": "halving_random"
+    },
+    "H06": {
+      "name": "Gaussian Process Optimization",
+      "method": "gp"
+    },
+    "H07": {
+      "name": "Optuna TPE",
+      "method": "tpe"
+    },
+    "H08": {
+      "name": "CMA-ES",
+      "method": "cmaes"
+    },
+    "H09": {
+      "name": "Multiobjective Optimization",
+      "method": "multiobjective"
+    },
+    "H10": {
+      "name": "Hyperband",
+      "method": "hyperband"
+    }
+  },
+  "profiles": {
+    "baseline": ["H00"],
+    "conventional": ["H00", "H01", "H02", "H03"],
+    "adaptive": ["H04", "H05", "H06", "H07"],
+    "advanced": ["H08", "H09", "H10"],
+    "fast": ["H00", "H01", "H03", "H07"],
+    "all": ["H00", "H01", "H02", "H03", "H04", "H05", "H06", "H07", "H08", "H09", "H10"]
+  }
+}
