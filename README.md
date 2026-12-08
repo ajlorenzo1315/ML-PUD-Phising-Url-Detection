@@ -176,3 +176,33 @@ Trained models are stored locally under `models/classical/`.
 
 See [Classical Machine Learning Benchmark](docs/06_classical_machine_learning.md) for additional
 information.
+
+## Learning Curves and Scalability
+
+ML-PUD investigates the relationship between available training data, predictive performance and
+computational efficiency.
+
+The learning curve framework supports:
+
+- Fractional training budgets.
+- Absolute training budgets.
+- Reproducible nested training subsets.
+- Class-aware sampling.
+- Experimental sampling policy comparison.
+- Fixed validation and test partitions.
+
+Learning curve configurations are defined in:
+
+    configs/learning_curves.json
+
+### Run sampling tests
+
+    python -m pytest tests/test_learning_sampling.py -v
+
+### Documentation
+
+See [Learning Curves and Scalability Benchmark](docs/10_learning_curves.md) for methodological
+details.
+
+The initial sampling implementation is available. Full benchmark integration and additional sampling
+policies are under development.
