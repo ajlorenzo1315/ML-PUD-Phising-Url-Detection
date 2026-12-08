@@ -45,3 +45,26 @@ results/*
 # Operating systems
 .DS_Store
 Thumbs.db
+
+# Standardized datasets
+data/interim/*
+!data/interim/.gitkeep
+
+# Processed datasets
+data/processed/*
+!data/processed/.gitkeep
+
+# External resources
+data/resources/*
+!data/resources/.gitkeep
+
+# Audit files containing sample-level information
+results/standardization/*.parquet
+
+# Python testing
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Package metadata
+*.egg-info/

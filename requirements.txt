@@ -6,3 +6,6 @@ openpyxl>=3.1,<4.0
 datasets>=3.5,<5.0
 huggingface-hub>=0.30,<2.0
 pyarrow>=18.0
+tldextract>=5.1,<6.0
+idna>=3.7,<4.0
+pytest

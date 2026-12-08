@@ -1,10 +1,12 @@
-# ML-PUD  Phishing URL Detection
+# ML-PUD Phishing URL Detection
 
 ## Overview
 
-ML-PUD is a research-oriented project focused on phishing URL detection using Machine Learning, Deep Learning, Large Language Models and Retrieval-Augmented Generation.
+ML-PUD is a research-oriented project focused on phishing URL detection using Machine Learning, Deep
+Learning, Large Language Models and Retrieval-Augmented Generation.
 
-The main objective is to develop a reproducible experimental framework for comparing different phishing detection techniques across multiple public datasets.
+The main objective is to develop a reproducible experimental framework for comparing different
+phishing detection techniques across multiple public datasets.
 
 ## Research objectives
 
@@ -30,13 +32,13 @@ The main objective is to develop a reproducible experimental framework for compa
 
 ## Datasets
 
-| Dataset | Year | Samples | Status |
-|---|---:|---:|---|
-| Hannousse-Yahiouche | 2020 | 11,430 | Planned |
-| PhiUSIIL | 2024 | 235,795 | Planned |
-| LegitPhish | 2025 | ~101,200 | Planned |
-| PhreshPhish | 2025 | Version-dependent | Planned |
-| CompPhish | 2026 | 15,358 | Planned |
+| Dataset             | Year |           Samples | Status  |
+| ------------------- | ---: | ----------------: | ------- |
+| Hannousse-Yahiouche | 2020 |            11,430 | Planned |
+| PhiUSIIL            | 2024 |           235,795 | Planned |
+| LegitPhish          | 2025 |          ~101,200 | Planned |
+| PhreshPhish         | 2025 | Version-dependent | Planned |
+| CompPhish           | 2026 |            15,358 | Planned |
 
 ## Installation
 
@@ -52,7 +54,8 @@ The project uses Python and an isolated virtual environment.
 
 ## Security considerations
 
-URLs are treated as untrusted text. The feature extraction pipeline does not visit, execute or interact with potentially malicious websites.
+URLs are treated as untrusted text. The feature extraction pipeline does not visit, execute or
+interact with potentially malicious websites.
 
 ## Academic context
 
@@ -61,3 +64,42 @@ This project is developed as part of the MWR course at the University of Vigo.
 ## Project status
 
 Under development — Phase 1: dataset acquisition and feature engineering.
+
+## Data Standardization Pipeline
+
+ML-PUD integrates multiple public phishing URL datasets using a common data representation.
+
+The standardization stage provides:
+
+- Unified binary classification labels.
+- Conservative URL normalization.
+- Internationalized domain name support.
+- Offline public suffix extraction.
+- Dataset provenance tracking.
+- Deterministic SHA-256 URL identifiers.
+- Original partition preservation.
+- Duplicate and conflicting label detection.
+- Cross-dataset overlap analysis.
+- Domain-aware data leakage prevention.
+
+### Run standardization
+
+```bash
+python scripts/standardize_datasets.py --dataset all
+```
+
+### Run the global dataset audit
+
+```bash
+python scripts/audit_datasets.py
+```
+
+### Run unit tests
+
+```bash
+python -m pytest tests/ -v
+```
+
+All URL processing is performed locally without accessing potentially malicious websites.
+
+See [Data Standardization](docs/03_standardization.md) for additional methodological details.

@@ -69,6 +69,7 @@ select = [
 ]
 
 ignore = [
+    "PT011",
     "E501",   # Long lines
     "F841",    # Unused local variables
     "SIM102",  # Nested if statements
