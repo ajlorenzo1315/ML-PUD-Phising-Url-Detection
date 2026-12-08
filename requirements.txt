@@ -14,3 +14,8 @@ seaborn
 scikit-learn
 jupyterlab
 scipy
+joblib
+xgboost
+lightgbm
+catboost
+psutil

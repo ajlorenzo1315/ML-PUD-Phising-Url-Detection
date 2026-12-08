@@ -137,3 +137,42 @@ Feature matrices are stored under `data/processed/url_v1/`, while statistical re
 manifests are stored under `results/features/url_v1/`.
 
 See [Universal Feature Engineering](docs/04_feature_engineering.md) for additional information.
+
+## Classical Machine Learning Benchmark
+
+ML-PUD provides a configurable classical machine learning benchmark consisting of sixteen
+classification configurations, including a dummy baseline.
+
+The benchmark supports eighteen experimental splitting strategies and records predictive
+performance, false-positive rates, false-negative rates, training time, inference latency and model
+size.
+
+### Train an individual model
+
+```bash
+python scripts/train_ml.py \
+    --experiment EXPERIMENT_ID \
+    --model M01
+```
+
+### Run a comparative benchmark
+
+```bash
+python scripts/benchmark_ml.py \
+    --dataset hannousse \
+    --strategies S01 S02 S06 \
+    --profile baseline
+```
+
+### Compare model results
+
+```bash
+python scripts/compare_models.py
+```
+
+Results are stored under `results/ml/`.
+
+Trained models are stored locally under `models/classical/`.
+
+See [Classical Machine Learning Benchmark](docs/06_classical_machine_learning.md) for additional
+information.

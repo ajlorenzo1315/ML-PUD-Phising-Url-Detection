@@ -1,0 +1,153 @@
+from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import (
+    AdaBoostClassifier,
+    ExtraTreesClassifier,
+    HistGradientBoostingClassifier,
+    RandomForestClassifier,
+)
+from sklearn.linear_model import (
+    LogisticRegression,
+    SGDClassifier,
+)
+from sklearn.naive_bayes import (
+    BernoulliNB,
+    GaussianNB,
+)
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC, LinearSVC
+from sklearn.tree import DecisionTreeClassifier
+
+SCALED_MODELS = {
+    "M01",
+    "M07",
+    "M08",
+    "M09",
+    "M10",
+}
+
+
+def build_model(
+    model_id,
+    config,
+    seed=42,
+    n_jobs=4,
+):
+    params = config.get("params", {}).copy()
+
+    if model_id == "M00":
+        estimator = DummyClassifier(
+            **params,
+        )
+
+    elif model_id == "M01":
+        estimator = LogisticRegression(
+            random_state=seed,
+            **params,
+        )
+
+    elif model_id == "M02":
+        estimator = GaussianNB(
+            **params,
+        )
+
+    elif model_id == "M03":
+        estimator = BernoulliNB(
+            **params,
+        )
+
+    elif model_id == "M04":
+        estimator = DecisionTreeClassifier(
+            random_state=seed,
+            **params,
+        )
+
+    elif model_id == "M05":
+        estimator = RandomForestClassifier(
+            random_state=seed,
+            n_jobs=n_jobs,
+            **params,
+        )
+
+    elif model_id == "M06":
+        estimator = ExtraTreesClassifier(
+            random_state=seed,
+            n_jobs=n_jobs,
+            **params,
+        )
+
+    elif model_id == "M07":
+        estimator = KNeighborsClassifier(
+            n_jobs=n_jobs,
+            **params,
+        )
+
+    elif model_id == "M08":
+        estimator = LinearSVC(
+            random_state=seed,
+            **params,
+        )
+
+    elif model_id == "M09":
+        estimator = SVC(
+            random_state=seed,
+            **params,
+        )
+
+    elif model_id == "M10":
+        estimator = SGDClassifier(
+            random_state=seed,
+            **params,
+        )
+
+    elif model_id == "M11":
+        estimator = AdaBoostClassifier(
+            random_state=seed,
+            **params,
+        )
+
+    elif model_id == "M12":
+        estimator = HistGradientBoostingClassifier(
+            random_state=seed,
+            **params,
+        )
+
+    elif model_id == "M13":
+        from xgboost import XGBClassifier
+
+        estimator = XGBClassifier(
+            random_state=seed,
+            n_jobs=n_jobs,
+            **params,
+        )
+
+    elif model_id == "M14":
+        from lightgbm import LGBMClassifier
+
+        estimator = LGBMClassifier(
+            random_state=seed,
+            n_jobs=n_jobs,
+            **params,
+        )
+
+    elif model_id == "M15":
+        from catboost import CatBoostClassifier
+
+        estimator = CatBoostClassifier(
+            random_seed=seed,
+            thread_count=n_jobs,
+            **params,
+        )
+
+    else:
+        raise ValueError(f"Unknown model: {model_id}")
+
+    preprocessing = StandardScaler() if model_id in SCALED_MODELS else "passthrough"
+
+    return Pipeline(
+        [
+            ("preprocessing", preprocessing),
+            ("classifier", estimator),
+        ]
+    )

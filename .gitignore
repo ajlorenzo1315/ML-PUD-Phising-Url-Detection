@@ -68,3 +68,17 @@ __pycache__/
 
 # Package metadata
 *.egg-info/
+
+# Trained machine learning models
+models/*
+!models/.gitkeep
+
+# Sample-level model predictions
+results/ml/**/predictions.parquet
+
+# Additional model artifacts
+*.joblib
+*.pkl
+
+# CatBoost training artifacts
+catboost_info/

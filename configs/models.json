@@ -1,0 +1,160 @@
+{
+  "schema_version": "1.0",
+  "random_seed": 42,
+  "n_jobs": 4,
+  "models": {
+    "M00": {
+      "name": "Dummy Classifier",
+      "params": {
+        "strategy": "prior"
+      }
+    },
+    "M01": {
+      "name": "Logistic Regression",
+      "params": {
+        "C": 1.0,
+        "max_iter": 2000
+      }
+    },
+    "M02": {
+      "name": "Gaussian Naive Bayes",
+      "params": {
+        "var_smoothing": 1e-9
+      }
+    },
+    "M03": {
+      "name": "Bernoulli Naive Bayes",
+      "params": {
+        "alpha": 1.0,
+        "binarize": 0.0
+      }
+    },
+    "M04": {
+      "name": "Decision Tree",
+      "params": {
+        "max_depth": 20,
+        "min_samples_leaf": 2
+      }
+    },
+    "M05": {
+      "name": "Random Forest",
+      "params": {
+        "n_estimators": 200,
+        "max_depth": 25,
+        "min_samples_leaf": 2
+      }
+    },
+    "M06": {
+      "name": "Extra Trees",
+      "params": {
+        "n_estimators": 200,
+        "max_depth": 25,
+        "min_samples_leaf": 2
+      }
+    },
+    "M07": {
+      "name": "K-Nearest Neighbors",
+      "params": {
+        "n_neighbors": 5,
+        "weights": "distance"
+      },
+      "max_train_samples": 100000
+    },
+    "M08": {
+      "name": "Linear SVM",
+      "params": {
+        "C": 1.0,
+        "max_iter": 10000
+      }
+    },
+    "M09": {
+      "name": "RBF SVM",
+      "params": {
+        "C": 1.0,
+        "kernel": "rbf",
+        "gamma": "scale",
+        "cache_size": 1024
+      },
+      "max_train_samples": 50000
+    },
+    "M10": {
+      "name": "SGD Classifier",
+      "params": {
+        "loss": "log_loss",
+        "alpha": 0.0001,
+        "max_iter": 2000
+      }
+    },
+    "M11": {
+      "name": "AdaBoost",
+      "params": {
+        "n_estimators": 100,
+        "learning_rate": 0.5
+      }
+    },
+    "M12": {
+      "name": "Histogram Gradient Boosting",
+      "params": {
+        "max_iter": 200,
+        "learning_rate": 0.1,
+        "max_leaf_nodes": 31,
+        "early_stopping": false
+      }
+    },
+    "M13": {
+      "name": "XGBoost",
+      "params": {
+        "n_estimators": 300,
+        "max_depth": 6,
+        "learning_rate": 0.1,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "tree_method": "hist",
+        "eval_metric": "logloss"
+      }
+    },
+    "M14": {
+      "name": "LightGBM",
+      "params": {
+        "n_estimators": 300,
+        "learning_rate": 0.1,
+        "num_leaves": 31,
+        "verbosity": -1
+      }
+    },
+    "M15": {
+      "name": "CatBoost",
+      "params": {
+        "iterations": 300,
+        "depth": 6,
+        "learning_rate": 0.1,
+        "verbose": false,
+        "allow_writing_files": false
+      }
+    }
+  },
+  "profiles": {
+    "smoke": ["M00", "M01", "M02", "M04"],
+    "baseline": ["M00", "M01", "M02", "M05"],
+    "fast": ["M00", "M01", "M02", "M03", "M04", "M08", "M10", "M12"],
+    "ensemble": ["M05", "M06", "M11", "M12", "M13", "M14", "M15"],
+    "all": [
+      "M00",
+      "M01",
+      "M02",
+      "M03",
+      "M04",
+      "M05",
+      "M06",
+      "M07",
+      "M08",
+      "M09",
+      "M10",
+      "M11",
+      "M12",
+      "M13",
+      "M14",
+      "M15"
+    ]
+  }
+}

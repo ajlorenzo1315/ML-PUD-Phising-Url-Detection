@@ -1,0 +1,228 @@
+import hashlib
+import json
+from pathlib import Path
+import time
+
+import joblib
+import numpy as np
+from sklearn.model_selection import train_test_split
+
+from phishing.features import FEATURE_NAMES
+from phishing.ml.data_loader import load_experiment
+from phishing.ml.metrics import (
+    evaluate_predictions,
+    get_scores,
+    select_threshold,
+)
+from phishing.ml.registry import build_model
+
+ROOT = Path(__file__).resolve().parents[3]
+
+MODEL_DIR = ROOT / "models/classical"
+
+RESULT_DIR = ROOT / "results/ml"
+
+
+def train_experiment(
+    experiment_id,
+    model_id,
+    model_config,
+    seed=42,
+    n_jobs=4,
+    allow_subsampling=False,
+):
+    partitions = load_experiment(experiment_id)
+
+    train = partitions["train"]
+    validation = partitions["validation"]
+    test = partitions["test"]
+
+    X_train = train["X"]
+    y_train = train["y"]
+
+    original_train_rows = len(X_train)
+
+    maximum = model_config.get("max_train_samples")
+
+    if maximum and len(X_train) > maximum:
+        if not allow_subsampling:
+            raise ValueError(
+                f"{model_id} exceeds its configured "
+                "training limit. Enable subsampling "
+                "explicitly."
+            )
+
+        X_train, _, y_train, _ = train_test_split(
+            X_train,
+            y_train,
+            train_size=maximum,
+            stratify=y_train,
+            random_state=seed,
+        )
+
+    identity = {
+        "experiment_id": experiment_id,
+        "model_id": model_id,
+        "seed": seed,
+        "config": model_config,
+        "training_samples": len(X_train),
+        "n_jobs": n_jobs,
+    }
+
+    digest = hashlib.sha256(
+        json.dumps(
+            identity,
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()[:12]
+
+    run_id = f"{experiment_id}_{model_id}_seed{seed}_{digest}"
+
+    output_dir = RESULT_DIR / run_id
+
+    model_dir = MODEL_DIR / run_id
+
+    output_dir.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    model_dir.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    model = build_model(
+        model_id=model_id,
+        config=model_config,
+        seed=seed,
+        n_jobs=n_jobs,
+    )
+
+    start = time.perf_counter()
+
+    model.fit(
+        X_train,
+        y_train,
+    )
+
+    training_seconds = time.perf_counter() - start
+
+    validation_scores, score_type = get_scores(
+        model,
+        validation["X"],
+    )
+
+    validation_predictions = model.predict(validation["X"])
+
+    validation_metrics = evaluate_predictions(
+        validation["y"],
+        validation_predictions,
+        validation_scores,
+    )
+
+    operating_point = select_threshold(
+        validation["y"],
+        validation_scores,
+        target_fpr=0.01,
+    )
+
+    # Evaluate inference time in batch mode.
+    start = time.perf_counter()
+
+    test_predictions = model.predict(test["X"])
+
+    inference_seconds = time.perf_counter() - start
+
+    test_scores, _ = get_scores(
+        model,
+        test["X"],
+    )
+
+    test_metrics = evaluate_predictions(
+        test["y"],
+        test_predictions,
+        test_scores,
+    )
+
+    threshold = operating_point["threshold"]
+
+    custom_predictions = (test_scores >= threshold).astype(int)
+
+    threshold_metrics = evaluate_predictions(
+        test["y"],
+        custom_predictions,
+        test_scores,
+    )
+
+    # Save the fitted preprocessing and classifier.
+    model_path = model_dir / "pipeline.joblib"
+
+    joblib.dump(
+        model,
+        model_path,
+        compress=3,
+    )
+
+    predictions = test["metadata"].copy()
+
+    predictions["label"] = test["y"].to_numpy()
+
+    predictions["prediction"] = test_predictions
+
+    predictions["score"] = test_scores
+
+    predictions["threshold_prediction"] = custom_predictions
+
+    predictions.to_parquet(
+        output_dir / "predictions.parquet",
+        index=False,
+    )
+
+    # JSON does not support infinite thresholds.
+    if not np.isfinite(threshold):
+        operating_point["threshold"] = None
+        operating_point["reject_all_phishing"] = True
+
+    report = {
+        **identity,
+        "run_id": run_id,
+        "model_name": model_config["name"],
+        "feature_names": FEATURE_NAMES,
+        "feature_count": len(FEATURE_NAMES),
+        "original_train_rows": original_train_rows,
+        "train_rows": len(X_train),
+        "validation_rows": len(validation["X"]),
+        "test_rows": len(test["X"]),
+        "subsampled": (len(X_train) != original_train_rows),
+        "training_seconds": training_seconds,
+        "inference_seconds": inference_seconds,
+        "inference_ms_per_sample": (inference_seconds / len(test["X"]) * 1000),
+        "samples_per_second": (len(test["X"]) / max(inference_seconds, 1e-12)),
+        "model_size_bytes": (model_path.stat().st_size),
+        "score_type": score_type,
+        "validation_metrics": validation_metrics,
+        "test_metrics": test_metrics,
+        "operating_point": operating_point,
+        "threshold_test_metrics": threshold_metrics,
+    }
+
+    (output_dir / "metrics.json").write_text(
+        json.dumps(
+            report,
+            indent=4,
+            allow_nan=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    print(f"\n[MODEL] {model_config['name']}")
+    print(f"[TRAIN] {len(X_train)}")
+    print(f"[TIME] {training_seconds:.3f}s")
+    print(f"[F1] {test_metrics['f1']:.6f}")
+    print(f"[ROC-AUC] {test_metrics['roc_auc']:.6f}")
+    print(f"[FPR] {test_metrics['fpr']:.6f}")
+    print(f"[OK] {run_id}")
+
+    return report
