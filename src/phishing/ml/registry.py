@@ -19,6 +19,8 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC, LinearSVC
 from sklearn.tree import DecisionTreeClassifier
 
+from phishing.ml.feature_selection import build_selector
+
 SCALED_MODELS = {
     "M01",
     "M07",
@@ -33,6 +35,7 @@ def build_model(
     config,
     seed=42,
     n_jobs=4,
+    inner_cv=None,
 ):
     params = config.get("params", {}).copy()
 
@@ -145,8 +148,21 @@ def build_model(
 
     preprocessing = StandardScaler() if model_id in SCALED_MODELS else "passthrough"
 
+    selection_config = config.get(
+        "feature_selection",
+        {"method": "all"},
+    )
+
+    selector = build_selector(
+        config=selection_config,
+        seed=seed,
+        n_jobs=n_jobs,
+        inner_cv=inner_cv,
+    )
+
     return Pipeline(
         [
+            ("selection", selector),
             ("preprocessing", preprocessing),
             ("classifier", estimator),
         ]

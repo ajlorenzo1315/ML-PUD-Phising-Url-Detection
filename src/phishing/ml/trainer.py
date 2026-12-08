@@ -5,10 +5,16 @@ import time
 
 import joblib
 import numpy as np
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import (
+    StratifiedGroupKFold,
+    train_test_split,
+)
 
 from phishing.features import FEATURE_NAMES
 from phishing.ml.data_loader import load_experiment
+from phishing.ml.feature_selection import (
+    describe_fitted_selector,
+)
 from phishing.ml.metrics import (
     evaluate_predictions,
     get_scores,
@@ -95,11 +101,56 @@ def train_experiment(
         exist_ok=True,
     )
 
+    selection_config = model_config.get(
+        "feature_selection",
+        {
+            "id": "F00",
+            "method": "all",
+        },
+    )
+
+    inner_cv = None
+
+    if selection_config["method"] in {
+        "sequential_forward",
+        "sequential_backward",
+    }:
+        groups = (
+            train["metadata"]
+            .loc[
+                X_train.index,
+                "domain_group",
+            ]
+            .to_numpy()
+        )
+
+        splitter = StratifiedGroupKFold(
+            n_splits=3,
+            shuffle=True,
+            random_state=seed,
+        )
+
+        inner_cv = list(
+            splitter.split(
+                X_train,
+                y_train,
+                groups,
+            )
+        )
+
+        for fit_idx, val_idx in inner_cv:
+            if (
+                y_train.iloc[fit_idx].nunique() != 2
+                or y_train.iloc[val_idx].nunique() != 2
+            ):
+                raise ValueError("Invalid inner CV class distribution")
+
     model = build_model(
         model_id=model_id,
         config=model_config,
         seed=seed,
         n_jobs=n_jobs,
+        inner_cv=inner_cv,
     )
 
     start = time.perf_counter()
@@ -108,7 +159,10 @@ def train_experiment(
         X_train,
         y_train,
     )
-
+    feature_report = describe_fitted_selector(
+        model,
+        X_train,
+    )
     training_seconds = time.perf_counter() - start
 
     validation_scores, score_type = get_scores(
@@ -228,6 +282,16 @@ def train_experiment(
         "test_metrics": test_metrics,
         "operating_point": operating_point,
         "threshold_test_metrics": threshold_metrics,
+        "feature_selection": selection_config,
+        "feature_selection_id": selection_config.get(
+            "id",
+            "F00",
+        ),
+        "feature_selection_method": selection_config["method"],
+        "feature_selection_k": selection_config.get("k"),
+        "feature_selection_report": feature_report,
+        "input_feature_count": feature_report["input_features"],
+        "output_feature_count": feature_report["output_features"],
     }
 
     metrics_path = output_dir / "metrics.json"
