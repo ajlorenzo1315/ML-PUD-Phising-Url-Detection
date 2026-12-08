@@ -39,6 +39,13 @@ def main():
         0,
     )
 
+    legacy_reused = summary.get(
+        "legacy_reused",
+        0,
+    )
+
+    resolved = completed + legacy_reused
+
     print("\n=== EXPERIMENT REGISTRY ===")
 
     print(f"Total: {total}")
@@ -53,7 +60,7 @@ def main():
         print(f"{name:15s}: {summary.get(name, 0)}")
 
     if total:
-        progress = completed / total
+        progress = resolved / total
 
         width = 40
 

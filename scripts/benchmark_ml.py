@@ -118,6 +118,22 @@ def parse_args():
         default="smallest",
     )
 
+    parser.add_argument(
+        "--trust-legacy",
+        action="store_true",
+        help=(
+            "Reuse compatible historical results "
+            "without verified historical input hashes"
+        ),
+    )
+
+    parser.add_argument(
+        "--feature-config",
+        type=json.loads,
+        default=None,
+        help="Feature selection configuration as JSON",
+    )
+
     return parser.parse_args()
 
 
@@ -211,6 +227,10 @@ def run_benchmark(args):
     for model_id in models:
         if model_id not in config["models"]:
             raise ValueError(f"Unknown model: {model_id}")
+
+    if args.feature_config is not None:
+        for model_config in config["models"].values():
+            model_config["feature_selection"] = args.feature_config.copy()
 
     storage = storage_policy(
         args.storage,
@@ -310,6 +330,7 @@ def run_benchmark(args):
                 monitor_interval=execution["resources"]["sampling_interval_seconds"],
                 minimum_disk_gb=execution["storage"]["minimum_free_disk_gb"],
                 fingerprint=fingerprint,
+                trust_legacy=args.trust_legacy,
             )
 
             counters[result["status"]] += 1

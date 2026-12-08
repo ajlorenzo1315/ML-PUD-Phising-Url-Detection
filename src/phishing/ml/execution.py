@@ -6,6 +6,9 @@ import time
 import pandas as pd
 
 from phishing.ml.fingerprint import experiment_fingerprint
+from phishing.ml.legacy import (
+    find_compatible_legacy,
+)
 from phishing.ml.resource_monitor import ResourceMonitor
 from phishing.ml.trainer import train_experiment
 
@@ -138,6 +141,7 @@ def execute_experiment(
     monitor_interval=0.5,
     minimum_disk_gb=10,
     fingerprint=None,
+    trust_legacy=False,
 ):
     storage = storage or {
         "save_models": False,
@@ -188,6 +192,30 @@ def execute_experiment(
                     "status": "deferred",
                     "fingerprint": fingerprint,
                 }
+
+    if resume and trust_legacy and not force:
+        candidate = find_compatible_legacy(
+            experiment_id=experiment_id,
+            model_id=model_id,
+            model_config=model_config,
+            seed=seed,
+            n_jobs=n_jobs,
+            storage=storage,
+        )
+
+        if candidate is not None:
+            registry.mark_legacy_reused(
+                fingerprint,
+                candidate["metrics_path"],
+            )
+
+            print(f"[LEGACY REUSED] {experiment_id}/{model_id}")
+
+            return {
+                "status": "legacy_reused",
+                "fingerprint": fingerprint,
+                "legacy_run_id": candidate["run_id"],
+            }
 
     check_disk_space(minimum_disk_gb)
 

@@ -220,3 +220,25 @@ class ExperimentRegistry:
                 """).fetchall()
 
         return [dict(row) for row in rows]
+
+    def mark_legacy_reused(
+        self,
+        fingerprint,
+        result_path,
+    ):
+        with self.connect() as connection:
+            connection.execute(
+                """
+                    UPDATE experiments
+                    SET status = 'legacy_reused',
+                        finished_at = ?,
+                        result_path = ?,
+                        error = NULL
+                    WHERE fingerprint = ?
+                    """,
+                (
+                    utc_now(),
+                    str(result_path),
+                    fingerprint,
+                ),
+            )

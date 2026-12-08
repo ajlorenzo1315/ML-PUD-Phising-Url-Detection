@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from phishing.ml.legacy import load_catalog
+
 ROOT = Path(__file__).resolve().parents[1]
 
 RESULT_DIR = ROOT / "results/ml"
@@ -12,6 +14,13 @@ SPLIT_REPORT_DIR = ROOT / "results/splits"
 
 def main():
     rows = []
+    catalog = load_catalog()
+
+    compatible_legacy_runs = {
+        item["run_id"]
+        for candidates in catalog.get("results", {}).values()
+        for item in candidates
+    }
 
     for path in sorted(RESULT_DIR.glob("*/metrics.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
@@ -51,6 +60,19 @@ def main():
             "total_execution_seconds": report.get("total_execution_seconds"),
             "model_saved": report.get("model_saved", True),
             "predictions_saved": report.get("predictions_saved", True),
+            "result_generation": (
+                "persistent" if report.get("fingerprint") else "legacy"
+            ),
+            "provenance": (
+                "fingerprinted"
+                if report.get("fingerprint")
+                else (
+                    "legacy_compatible"
+                    if report["run_id"] in compatible_legacy_runs
+                    else "legacy_unverified"
+                )
+            ),
+            "resource_monitor_available": bool(report.get("resources")),
         }
 
         for key, value in report["threshold_test_metrics"].items():
@@ -65,6 +87,16 @@ def main():
 
     comparison.to_csv(
         RESULT_DIR / "comparison.csv",
+        index=False,
+    )
+
+    comparison.loc[comparison["provenance"] == "fingerprinted"].to_csv(
+        RESULT_DIR / "comparison_verified.csv",
+        index=False,
+    )
+
+    comparison.loc[comparison["result_generation"] == "legacy"].to_csv(
+        RESULT_DIR / "comparison_legacy.csv",
         index=False,
     )
 
